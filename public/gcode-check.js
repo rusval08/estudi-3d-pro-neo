@@ -2,19 +2,22 @@ function inspectGcode(source,maxNozzle=230,maxBed=65){
   const issues=[],unknown=new Set();let nozzle=0,bed=0,seen=0,count=0;
   const note=(line,msg)=>{count++;if(issues.length<40)issues.push({line,msg});};
   function check(kind,v,line){if(!Number.isFinite(v)||v<0){note(line,"Temperatura no vàlida");return;}if(kind==="nozzle"){nozzle=Math.max(nozzle,v);if(v>0)seen++;if(v>maxNozzle)note(line,`Broquet ${v} °C supera ${maxNozzle} °C`);}else{bed=Math.max(bed,v);if(v>maxBed)note(line,`Llit ${v} °C supera ${maxBed} °C`);}}
-  const lines=source.split(/\r?\n/);
+  const lines=source.split(/\r\n|\n|\r/);
   for(let i=0;i<lines.length;i++){
     const l=lines[i].split(";")[0].replace(/\([^()]*\)/g,"").trim().toUpperCase().replace(/^N\d+\s*/,"").replace(/\*\d+\s*$/,"").trim();
     if(!l)continue;
     const c=l.match(/^([GMT]\d+)(?!\d)/);
     if(c){
-      const command=c[1],rest=l.slice(command.length);
+      const command=c[1].replace(/^([GMT])0+(?=\d)/,"$1"),rest=l.slice(c[1].length);
       if(/[GM]\d+/.test(rest)){note(i+1,"Múltiples ordres: revisió manual");continue;}
       if(["M104","M109","M140","M190"].includes(command)){
-        const params=[...rest.matchAll(/([SR])\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+))/g)];
-        if(!params.length||/[{}]/.test(rest))note(i+1,"Temperatura absent o no literal");
-        for(const m of params)check(["M104","M109"].includes(command)?"nozzle":"bed",Number(m[2]),i+1);
-      }else if(["M302","M143","M303","M141","M191","M500","M501","M502","M999","M112"].includes(command)){note(i+1,`Ordre ${command}: revisió manual obligatòria`);}
+        const params=[...rest.matchAll(/([SRT])\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+))/g)];
+        const thermal=params.filter(m=>m[1]!=="T");
+        const leftovers=rest.replace(/([SRT])\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+))/g,"").trim();
+        if(!thermal.length||leftovers||new Set(params.map(m=>m[1])).size!==params.length||thermal.length>1)note(i+1,"Temperatura o paràmetres ambigus: revisió obligatòria");
+        for(const m of thermal)check(["M104","M109"].includes(command)?"nozzle":"bed",Number(m[2]),i+1);
+        for(const m of params.filter(m=>m[1]==="T"))if(Number(m[2])!==0)note(i+1,"Extrusor no verificat");
+      }else if(["G20","M302","M143","M303","M141","M191","M500","M501","M502","M999","M112"].includes(command)){note(i+1,`Ordre ${command}: revisió manual obligatòria`);}
       else if(!/^(?:G(?:0|1|2|3|4|17|18|19|20|21|28|29|90|91|92)|M(?:73|82|83|84|106|107|114|115|117|118|220|221|400)|T0)$/.test(command))unknown.add(command);
     }else{
       const macro=l.match(/^[A-Z_][A-Z_0-9]*/)?.[0]||"FORMAT DESCONEGUT";unknown.add(macro);
