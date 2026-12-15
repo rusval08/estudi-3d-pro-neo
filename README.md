@@ -1,5 +1,5 @@
 # PrintLab Pro · Estudi 3D
 
-Accés independent a PrintLab Pro, IA 3D i K2 SE Slicer. Aquesta aplicació web instal·lable és una pantalla d'accés; no conté el codi original dels serveis. Els serveis originals de Render no es modifiquen.
+Aplicació web d'accés independent a PrintLab Pro, IA 3D i K2 SE Slicer. No és una còpia del codi original. Els tres serveis existents es mantenen intactes.
 
-No necessita secrets ni plans de còmput de pagament.
+El lloc estàtic es publica des de `public/`. `build_icons.py` genera les icones PNG d'iOS i Android a partir de la versió optimitzada de la nova icona. No conté secrets ni necessita un servidor de còmput.
