@@ -1,5 +1,5 @@
-# PrintLab Pro · Estudi 3D
+# PrintLab Pro · Estudi 3D v2
 
-Aplicació web d'accés independent a PrintLab Pro, IA 3D i K2 SE Slicer. No és una còpia del codi original. Els tres serveis existents es mantenen intactes.
+PWA independent amb accés als tres serveis originals, inspector STL local (binari i ASCII, fins a 30 MB), estimador de cost i suport offline de les eines locals. Els serveis remots no es modifiquen.
 
-El lloc estàtic es publica des de `public/`. `build_icons.py` genera les icones PNG d'iOS i Android a partir de la versió optimitzada de la nova icona. No conté secrets ni necessita un servidor de còmput.
+Render publica `public/`; el build genera icones amb `python3 build_icons.py` després d'instal·lar Pillow. Prova local: `python3 -m http.server 8080 --directory public` després del build. El visor assumeix unitats STL sense convertir-les a mm; no és un reparador de malles ni un slicer.
