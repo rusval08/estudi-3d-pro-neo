@@ -1,6 +1,6 @@
 'use strict';
 const ORIGINAL='https://estudi-3d-pro-neo.onrender.com/print-lab/';
-const OFFLINE_VERSION='printlab-access-v11-tools';
+const OFFLINE_VERSION='printlab-access-v12-home-tools';
 const statusNode=document.getElementById('offlineStatus');
 const localLink=document.getElementById('openLocal');
 const originalLink=document.getElementById('openOriginal');
