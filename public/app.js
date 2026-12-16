@@ -5,9 +5,9 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEven
 window.addEventListener('appinstalled',()=>{$('install').hidden=true;});
 if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)$('install').hidden=true;
 $('install').addEventListener('click',async()=>{if(installEvent){try{await installEvent.prompt();await installEvent.userChoice;}catch(e){$('installHelp').hidden=false;}finally{installEvent=null;}}else{$('installHelp').hidden=false;$('installHelp').scrollIntoView({behavior:'smooth'});}});
-function status(){$('connection').textContent=navigator.onLine?'● Connexió disponible':'○ Mode local · sense connexió';}
+function status(){$('connection').textContent=document.body.dataset.offlineLocal==='true'?'● Mode local · dades al dispositiu':navigator.onLine?'● Connexió disponible':'○ Mode local · sense connexió';}
 window.addEventListener('online',status);window.addEventListener('offline',status);status();
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(console.warn);
+if('serviceWorker' in navigator&&isSecureContext)navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'}).catch(console.warn);
 const inputs=['grams','price','hours','watts','energy'];
 function cost(){const values=inputs.map(id=>$(id).valueAsNumber);if(values.some(n=>!Number.isFinite(n)||n<0)){$('cost').textContent='—';return;}const [g,p,h,w,e]=values;$('cost').textContent=new Intl.NumberFormat('ca-ES',{style:'currency',currency:'EUR'}).format(g*p/1000+h*w*e/1000);try{localStorage.setItem('printlab-cost-v2',JSON.stringify(values));}catch(e){}}
 try{const stored=JSON.parse(localStorage.getItem('printlab-cost-v2'));if(Array.isArray(stored)&&stored.length===5&&stored.every(n=>Number.isFinite(n)&&n>=0))inputs.forEach((id,i)=>$(id).value=stored[i]);}catch(e){}

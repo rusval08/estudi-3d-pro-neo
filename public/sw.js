@@ -1,1 +1,17 @@
-const CACHE='printlab-access-v6';const FILES=['./','./index.html','./app.css','./app.js','./gcode-check.js','./model-builder.js','./manifest.webmanifest','./icons/source.webp','./icons/icon-180.png','./icons/icon-192.png','./icons/icon-512.png','./icons/icon-maskable.png'];self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)).then(()=>self.skipWaiting())));self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('printlab-access-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));self.addEventListener('fetch',event=>{const r=event.request;if(r.method!=='GET'||new URL(r.url).origin!==self.location.origin)return;event.respondWith(fetch(r).catch(async()=>await caches.match(r)|| (r.mode==='navigate'?await caches.match('./index.html'):null)||Response.error()));});
+/* Cache only audited local tools and the launch shell; never cache remote printing or AI requests. */
+const CACHE='printlab-access-v7-offline';
+const FILES=['index.html','app.css','app.js','gcode-check.js','model-builder.js','local-projects.js','manifest.webmanifest','icons/source.webp','icons/icon-180.png','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable.png','obrir/index.html','obrir/launcher.js','obrir/local.html','obrir/manifest.webmanifest','obrir/icon-180.png','obrir/icon-192.png','obrir/icon-512.png'];
+const SCOPE=new URL(self.registration.scope);
+const URLS=FILES.map(path=>new URL(path,SCOPE).href);
+const PATHS=new Map(URLS.map(url=>[new URL(url).pathname,url]));
+PATHS.set(SCOPE.pathname,new URL('index.html',SCOPE).href);
+PATHS.set(new URL('obrir/',SCOPE).pathname,new URL('obrir/index.html',SCOPE).href);
+PATHS.set(new URL('obrir',SCOPE).pathname,new URL('obrir/index.html',SCOPE).href);
+self.addEventListener('install',event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE);await cache.addAll(URLS.map(url=>new Request(url,{cache:'reload'})));await self.skipWaiting();})()));
+self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const key of await caches.keys()){if(key.startsWith('printlab-access-')&&key!==CACHE)await caches.delete(key);}await self.clients.claim();})()));
+self.addEventListener('message',event=>{if(event.data?.type!=='PRINTLAB_OFFLINE_STATUS'||!event.ports?.[0])return;event.waitUntil((async()=>{let ready=false;try{const cache=await caches.open(CACHE);ready=(await Promise.all(URLS.map(url=>cache.match(url)))).every(Boolean);}catch{}event.ports[0].postMessage({version:CACHE,ready});})());});
+self.addEventListener('fetch',event=>{const r=event.request,u=new URL(r.url);if(r.method!=='GET'||u.origin!==SCOPE.origin)return;
+  if(u.pathname===new URL('online-check.json',SCOPE).pathname){event.respondWith(fetch(r,{cache:'no-store'}));return;}
+  const canonical=PATHS.get(u.pathname);if(!canonical)return;
+  event.respondWith((async()=>{const cache=await caches.open(CACHE);const cached=await cache.match(canonical);if(cached)return cached;return fetch(r);})());
+});

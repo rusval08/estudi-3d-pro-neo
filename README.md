@@ -7,3 +7,11 @@ Build: instal·la requirements.txt i executa build_icons.py. Render publica publ
 ## Migració pendent
 
 El desplegament original utilitza la branca `estudi-3d-neo` d'un altre repositori. No tenim accés de lectura al codi. Cal obtenir una còpia dels components de l'estudi, la IA i el laminador, amb les dependències i llicències, sense secrets. Cal revisar els perfils K2 SE, les macros i les temperatures, executar proves de regressió i verificar les funcions originals abans de substituir els serveis. No reutilitzar el G-code que va provocar l'error tèrmic.
+
+## Accés híbrid i mode sense connexió (v3.2)
+
+L'accés instal·lable és `/obrir/`, amb el logotip seleccionat. Cal obrir-lo almenys una vegada amb Internet fins que indiqui que el mode offline està preparat; a iOS, repetir-ho des de la icona instal·lada. El service worker desa només l'aplicació local i les seves dependències. En obrir l'accés instal·lat, una comprovació de xarxa no emmagatzemada escull l'estudi original si hi ha Internet o les eines locals (`/obrir/local.html`) si no n'hi ha. El fitxer `local.html` es genera a `build_icons.py` a partir de l'HTML principal.
+
+El mode local permet crear blocs, cilindres i anelles, exportar i inspeccionar STL, desar i reobrir paràmetres de peces en el dispositiu, revisar G-code i calcular costos. No recupera els projectes guardats en l'altre origen, no incorpora els mòduls d'IA, el laminador original ni el control de la impressora. La revisió de G-code no és una garantia de seguretat. Conserva còpies dels STL exportats: el navegador pot eliminar l'emmagatzematge local. Les dades de l'estudi original no es modifiquen.
+
+Proves: `python build_icons.py`, `node tests/offline-cache.cjs`, `node tests/model-builder.cjs`, `node tests/gcode-check.cjs`. `tests/offline-launch.cjs` és una prova d'integració opcional que necessita Chromium i Playwright executables. Incrementa el nom de memòria a `public/sw.js` i la versió esperada de `public/obrir/launcher.js` quan canviïn els recursos precachejats.
