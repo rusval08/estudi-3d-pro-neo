@@ -1,5 +1,5 @@
 /* Cache only audited local tools and the launch shell; never cache remote printing or AI requests. */
-const CACHE='printlab-access-v7-offline';
+const CACHE='printlab-access-v8-library';
 const FILES=['index.html','app.css','app.js','gcode-check.js','model-builder.js','local-projects.js','manifest.webmanifest','icons/source.webp','icons/icon-180.png','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable.png','obrir/index.html','obrir/launcher.js','obrir/local.html','obrir/manifest.webmanifest','obrir/icon-180.png','obrir/icon-192.png','obrir/icon-512.png'];
 const SCOPE=new URL(self.registration.scope);
 const URLS=FILES.map(path=>new URL(path,SCOPE).href);

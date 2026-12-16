@@ -15,3 +15,11 @@ L'accés instal·lable és `/obrir/`, amb el logotip seleccionat. Cal obrir-lo a
 El mode local permet crear blocs, cilindres i anelles, exportar i inspeccionar STL, desar i reobrir paràmetres de peces en el dispositiu, revisar G-code i calcular costos. No recupera els projectes guardats en l'altre origen, no incorpora els mòduls d'IA, el laminador original ni el control de la impressora. La revisió de G-code no és una garantia de seguretat. Conserva còpies dels STL exportats: el navegador pot eliminar l'emmagatzematge local. Les dades de l'estudi original no es modifiquen.
 
 Proves: `python build_icons.py`, `node tests/offline-cache.cjs`, `node tests/model-builder.cjs`, `node tests/gcode-check.cjs`. `tests/offline-launch.cjs` és una prova d'integració opcional que necessita Chromium i Playwright executables. Incrementa el nom de memòria a `public/sw.js` i la versió esperada de `public/obrir/launcher.js` quan canviïn els recursos precachejats.
+
+## Biblioteca local de peces (v3.3)
+
+Les peces paramètriques vàlides es desen automàticament a IndexedDB quan es modifiquen, es desen explícitament o s'exporten. «Nova peça» conserva l'anterior. Les peces STL importades es conserven com a fitxers i es poden reobrir al visor. Les peces de la versió 3.2 es migren sense esborrar la còpia de localStorage. La biblioteca permet cercar, reobrir, descarregar i exportar una còpia conjunta de peces locals.
+
+Per importar originals: obre l'estudi original → Les meves peces → Gestionar / importar projectes → Còpia de totes les peces. Importa el `.printlab.json` a la biblioteca local. La còpia conserva els projectes editables i pot mostrar les dimensions, les imatges i el contorn disponible. No conté una malla STL: per al model 3D local, exporta també l'STL a l'estudi original i importa'l. Per editar el projecte CAD original, descarrega'n la còpia i importa-la a l'estudi original. No es copia ni reutilitza G-code. No es pot llegir automàticament l'emmagatzematge d'un domini diferent.
+
+Prova de format de còpia: `node tests/piece-library.cjs`.
