@@ -41,6 +41,7 @@ status.textContent=r.count?'ATURA: temperatura o ordre incompatible. No imprimei
 status.style.color=r.count?'#ff9b9b':'#f6d79a';
 details.textContent=f.name+'\nBroquet màxim detectat: '+r.nozzle+' °C · Llit: '+r.bed+' °C\n'+r.issues.map(x=>'Línia '+x.line+': '+x.msg).join('\n')+(r.count>r.issues.length?'\nAltres incidències: '+(r.count-r.issues.length):'')+(r.unknown.length?'\nOrdres/macros pendents de revisar: '+r.unknown.join(', '):'')+(!r.seen?'\nNo s’ha detectat cap temperatura positiva del broquet.':'');
 }catch(e){if(id===run)status.textContent='No s’ha pogut verificar: '+e.message;}}
-$('gcodeFile').addEventListener('change',e=>{selected=e.target.files[0]||null;review();});
+$('gcodeFile').addEventListener('change',e=>{selected=e.target.files[0]||null;review();if(selected)document.dispatchEvent(new CustomEvent('printlab:simulate-gcode',{detail:selected}));});
+document.addEventListener('printlab:review-gcode',e=>{selected=e.detail;review();});
 for(const k of ['maxNozzle','maxBed'])$(k).addEventListener('change',review);
 })();

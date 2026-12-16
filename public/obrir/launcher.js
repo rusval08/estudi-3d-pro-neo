@@ -1,6 +1,6 @@
 'use strict';
 const ORIGINAL='https://estudi-3d-pro-neo.onrender.com/print-lab/';
-const OFFLINE_VERSION='printlab-access-v8-library';
+const OFFLINE_VERSION='printlab-access-v9-simulator';
 const statusNode=document.getElementById('offlineStatus');
 const localLink=document.getElementById('openLocal');
 const originalLink=document.getElementById('openOriginal');
@@ -12,7 +12,7 @@ async function hasInternet(){if(navigator.onLine===false)return false;const cont
 (async()=>{const [ready,online]=await Promise.all([prepare(),hasInternet()]);
   if(ready){statusNode.textContent='Mode sense connexió preparat.';statusNode.dataset.ready='true';}
   else{statusNode.textContent='No s’ha pogut preparar el mode sense connexió. Obre aquest accés amb Internet i torna-ho a provar.';statusNode.dataset.ready='false';}
-  if(!online){originalLink.hidden=true;localLink.textContent='Obrir les eines locals';}
-  if(installed&&ready){location.replace(online?ORIGINAL:'./local.html');}
+  if(!online){originalLink.hidden=true;localLink.textContent='Obrir PrintLab Pro';}
+  if(installed&&ready){location.replace('./local.html');}
   else if(installed&&!ready&&online){statusNode.textContent+=' Pots obrir l’estudi original manualment, però l’accés offline encara no està preparat.';}
 })().catch(()=>{statusNode.textContent='No s’ha pogut verificar el mode offline.';});

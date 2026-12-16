@@ -5,7 +5,7 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEven
 window.addEventListener('appinstalled',()=>{$('install').hidden=true;});
 if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)$('install').hidden=true;
 $('install').addEventListener('click',async()=>{if(installEvent){try{await installEvent.prompt();await installEvent.userChoice;}catch(e){$('installHelp').hidden=false;}finally{installEvent=null;}}else{$('installHelp').hidden=false;$('installHelp').scrollIntoView({behavior:'smooth'});}});
-function status(){$('connection').textContent=document.body.dataset.offlineLocal==='true'?'● Mode local · dades al dispositiu':navigator.onLine?'● Connexió disponible':'○ Mode local · sense connexió';}
+function status(){$('connection').textContent=navigator.onLine?'● Xarxa disponible · eines locals':'○ Sense connexió · eines locals';}
 window.addEventListener('online',status);window.addEventListener('offline',status);status();
 if('serviceWorker' in navigator&&isSecureContext)navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'}).catch(console.warn);
 const inputs=['grams','price','hours','watts','energy'];
