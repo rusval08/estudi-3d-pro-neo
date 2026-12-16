@@ -1,0 +1,25 @@
+const assert=require('node:assert/strict'),S=require('../public/slice-core.js'),M=require('../public/model-builder.js'),CAD=require('../public/cad-core.js'),fs=require('node:fs'),vm=require('node:vm');
+const box=M.binarySTL(M.makeMesh('box',40,20,5)),p=S.parse(box),m=S.inspect(p);
+assert.deepEqual(m.dims,[40,20,5]);assert.equal(m.base,800);assert.equal(m.down,0);assert.ok(Math.abs(m.signedVolume-4000)<1e-8);
+const b=S.recommend(m,{nozzle:.4});assert.equal(b.height,.2);assert.equal(b.layers,25);assert.equal(b.fit,true);
+assert.equal(S.recommend(m,{nozzle:.4,purpose:'functional'}).wall,4);
+assert.equal(S.recommend(m,{nozzle:.4,purpose:'detail'}).height,.12);
+assert.equal(S.recommend({...m,dims:[40,20,2]},{nozzle:.4}).profile,'detail');
+assert.equal(S.recommend({...m,dims:[210,219,2]},{nozzle:.4}).rotated,true);
+assert.equal(S.recommend({...m,dims:[210,219,2]},{nozzle:.4}).fit,false);
+assert.equal(S.recommend({...m,dims:[260,260,5]},{nozzle:.4}).rotated,false);
+assert.throws(()=>S.recommend(m,{nozzle:0}));
+const section=S.section(p,m,1,b.height);assert.equal(section.z,.1);assert.equal(section.total,8);assert.ok(section.lines.every(Number.isFinite));
+const ring=S.parse(M.binarySTL(M.makeMesh('ring',40,40,4,12)));const rm=S.inspect(ring);const rs=S.section(ring,rm,10,.2);assert.ok(rs.total>section.total);
+const grid=new Float32Array([1,1,1,2]),g=CAD.mesh(grid,2,2,1,1),gm=S.inspect(S.parse(g.buffer));
+assert.equal(gm.dims[2],2);assert.ok(S.section(S.parse(g.buffer),gm,7,.2).total<S.section(S.parse(g.buffer),gm,2,.2).total);
+assert.ok(S.recommend({...m,dims:[3,3,80],base:5},{nozzle:.4}).warnings.some(w=>w.includes('brim')));
+assert.throws(()=>S.parse(new ArrayBuffer(4)));assert.throws(()=>S.section(p,m,100,.2));
+// Run the same importScripts and message protocol as actual browser worker in isolated VM.
+const messages=[],ctx=vm.createContext({ArrayBuffer,Float32Array,Uint8Array,DataView,TextDecoder,console,postMessage:x=>messages.push(x)});
+ctx.self=ctx;ctx.importScripts=(...names)=>names.forEach(n=>vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'../public',n),'utf8'),ctx));
+vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'../public/slice-worker.js'),'utf8'),ctx);
+ctx.self.onmessage({data:{type:'load',params:['box',20,10,4,5]}});assert.equal(messages.at(-1).type,'loaded',JSON.stringify(messages.at(-1)));assert.equal(messages.at(-1).meta.dims[2],4);
+ctx.self.onmessage({data:{type:'section',request:1,index:3,height:.2}});assert.equal(messages.at(-1).type,'section',JSON.stringify(messages.at(-1)));assert.equal(messages.at(-1).request,1);
+ctx.self.onmessage({data:{type:'load',grid:{grid:new Float32Array([1,1,1,2]),nx:2,ny:2,dx:1,dy:1}}});assert.equal(messages.at(-1).type,'loaded',JSON.stringify(messages.at(-1)));
+console.log('PASS geometric slicing: boxes, ring holes, CAD stepped layers, orientation, tall parts, process presets, invalid bounds and worker messages.');
