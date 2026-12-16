@@ -1,6 +1,6 @@
 /* Cache only audited local tools and the launch shell; never cache remote printing or AI requests. */
-const CACHE='printlab-access-v9-simulator';
-const FILES=['index.html','app.css','app.js','gcode-check.js','model-builder.js','local-projects.js','gcode-sim-core.js','gcode-sim-ui.js','gcode-sim-worker.js','manifest.webmanifest','icons/source.webp','icons/icon-180.png','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable.png','obrir/index.html','obrir/launcher.js','obrir/local.html','obrir/manifest.webmanifest','obrir/icon-180.png','obrir/icon-192.png','obrir/icon-512.png'];
+const CACHE='printlab-access-v10-cad';
+const FILES=['index.html','app.css','app.js','gcode-check.js','model-builder.js','local-projects.js','gcode-sim-core.js','gcode-sim-ui.js','gcode-sim-worker.js','cad-core.js','cad-ui.js','cad-worker.js','manifest.webmanifest','icons/source.webp','icons/icon-180.png','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable.png','obrir/index.html','obrir/launcher.js','obrir/local.html','obrir/manifest.webmanifest','obrir/icon-180.png','obrir/icon-192.png','obrir/icon-512.png'];
 const SCOPE=new URL(self.registration.scope);
 const URLS=FILES.map(path=>new URL(path,SCOPE).href);
 const PATHS=new Map(URLS.map(url=>[new URL(url).pathname,url]));
