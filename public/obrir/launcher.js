@@ -1,6 +1,6 @@
 'use strict';
 const ORIGINAL='https://estudi-3d-pro-neo.onrender.com/print-lab/';
-const OFFLINE_VERSION='printlab-access-v13-slicing-view';
+const OFFLINE_VERSION='printlab-access-v14-studio3d';
 const statusNode=document.getElementById('offlineStatus');
 const localLink=document.getElementById('openLocal');
 const originalLink=document.getElementById('openOriginal');

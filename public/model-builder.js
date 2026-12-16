@@ -34,18 +34,20 @@ function binarySTL(faces){
 if(typeof module!=="undefined"&&module.exports)module.exports={makeMesh,meshStats,binarySTL};
 if(typeof document!=="undefined")(()=>{
 const $=id=>document.getElementById(id);
-let mesh=null;
+let mesh=null,viewTimer=null;
 function refresh(){
-  mesh=null;$('exportModel').disabled=true;$('modelInfo').textContent='';
+  mesh=null;clearTimeout(viewTimer);window.PrintLabViewers?.param?.invalidate();$('exportModel').disabled=true;$('modelInfo').textContent='';
   const shape=$('shape').value;$('holeLabel').hidden=shape!=='ring';
   try{
     const x=$('modelX').valueAsNumber,y=$('modelY').valueAsNumber,z=$('modelZ').valueAsNumber,hole=$('modelHole').valueAsNumber;
     const f=makeMesh(shape,x,y,z,hole),s=meshStats(f);
     if(!s.closed||s.volume<=0)throw Error('Malla no vàlida');
-    mesh=f;$('exportModel').disabled=false;
+    mesh=f;$('exportModel').disabled=false;if(!$('paramMeshViewer').hidden)viewTimer=setTimeout(showParam,180);
     $('modelInfo').textContent=s.triangles+' triangles · volum geomètric '+s.volume.toFixed(1)+' mm³ · malla tancada. No és una estimació de material ni garanteix la imprimibilitat.';
   }catch(e){$('modelInfo').textContent=e.message;}
 }
+function showParam(){if(!mesh)return;$('paramMeshViewer').hidden=false;const viewer=window.PrintLabViewers?.param;viewer?.load({params:[$('shape').value,...['modelX','modelY','modelZ','modelHole'].map(id=>$(id).valueAsNumber)]},$('projectName').value||'model simple');}
+$('paramMeshPreview').onclick=showParam;
 for(const id of ['shape','modelX','modelY','modelZ','modelHole'])$(id).addEventListener('input',refresh);
 $('exportModel').addEventListener('click',()=>{if(!mesh)return;const url=URL.createObjectURL(new Blob([binarySTL(mesh)],{type:'model/stl'}));const a=document.createElement('a');a.href=url;a.download='printlab-'+$('shape').value+'.stl';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);});
 refresh();

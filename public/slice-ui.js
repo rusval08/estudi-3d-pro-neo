@@ -4,7 +4,7 @@ let worker=null,loadToken=0,request=0,meta=null,notes=[],buffer=null,name='',sou
 const fmt=v=>Number(v.toFixed(2)).toLocaleString('ca-ES');
 function status(msg,warn=false){$('sliceStatus').textContent=msg;$('sliceStatus').classList.toggle('warn',warn);}
 function clear(){worker?.terminate();worker=null;meta=null;buffer=null;rec=null;stale=false;clearTimeout(layerTimer);request++;$('sliceResults').hidden=true;$('sliceReport').disabled=true;$('sliceLayer').disabled=true;}
-function focusPanel(){window.PrintLabView?.exit();$('slicePanel').scrollIntoView({behavior:'smooth',block:'start'});}
+function focusPanel(){window.PrintLabView?.exit();if(window.PrintLabScreens)window.PrintLabScreens.open('print','slicePanel');else $('slicePanel').scrollIntoView({behavior:'smooth',block:'start'});}
 function getSettings(){return{nozzle:Number($('sliceNozzle').value),purpose:$('slicePurpose').value,material:$('sliceMaterial').value,detail};}
 function fitLabel(){const [x,y,z]=meta.dims;return x<=220.00001&&y<=215.00001&&z<=245.00001?'Dins del volum':y<=220.00001&&x<=215.00001&&z<=245.00001?'Cal girar XY':'Fora del volum';}
 function draw(result){const w=canvas.width,h=canvas.height;ctx.fillStyle='#071827';ctx.fillRect(0,0,w,h);if(!meta)return;const [dx,dy]=meta.dims,scale=Math.min((w-70)/dx,(h-70)/dy),ox=(w-dx*scale)/2,oy=(h-dy*scale)/2;
