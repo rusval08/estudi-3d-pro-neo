@@ -10,3 +10,10 @@ vm.runInContext(fs.readFileSync(path.join(__dirname,'../public/mesh-view-worker.
 ctx.self.onmessage({data:{grid:{grid:new Float32Array([1,0,1,2]),nx:2,ny:2,dx:1,dy:1}}});assert.ok(messages.at(-1).mesh,JSON.stringify(messages.at(-1)));assert.deepEqual(Array.from(messages.at(-1).mesh.dims),[2,2,2]);
 ctx.self.onmessage({data:{params:['cylinder',20,15,2,8]}});assert.deepEqual(Array.from(messages.at(-1).mesh.dims),[20,15,2]);
 console.log('PASS full geometry, unit normals, perspective camera, CAD and STL worker mesh preparation.');
+const Soft=require('../public/mesh-software.js');
+const top=M.camera(-Math.PI/2,1.553,1,1);
+const result=Soft.render(mesh,top,280,280,[.87,.91,.94]);
+assert.ok(result.fragments>3000);assert.equal(result.pixels[(140*280+140)*4+3],0,'central hole is preserved');
+const box=M.prepare(S.parse(B.binarySTL(B.makeMesh('box',40,40,5))));
+const solid=Soft.render(box,top,280,280,[.87,.91,.94]);assert.equal(solid.pixels[(140*280+140)*4+3],255,'solid top is visible');
+const grid=new Float32Array(240*160).fill(4),big=CAD.mesh(grid,240,160,.25,.25),bigMesh=M.prepare(S.parse(big.buffer));const t=Date.now();const bigRaster=Soft.render(bigMesh,M.camera(-.86,.72,1,1.4),650,450,[.87,.91,.94]);assert.ok(bigRaster.fragments>10000);console.log('PASS software rendering with depth buffer and hole; '+big.triangles+' triangles in '+(Date.now()-t)+'ms.');

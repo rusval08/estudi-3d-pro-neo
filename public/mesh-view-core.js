@@ -14,6 +14,6 @@ function prepare(points){
 function multiply(a,b){const out=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)for(let k=0;k<4;k++)out[c*4+r]+=a[k*4+r]*b[c*4+k];return out;}
 function perspective(fov,aspect,near,far){const f=1/Math.tan(fov/2),nf=1/(near-far);return new Float32Array([f/aspect,0,0,0,0,f,0,0,0,0,(far+near)*nf,-1,0,0,2*far*near*nf,0]);}
 function lookAt(eye,target,up=[0,0,1]){const z=unit(sub(eye,target)),x=unit(cross(up,z)),y=cross(z,x);return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,eye),-dot(y,eye),-dot(z,eye),1]);}
-function camera(az,el,zoom,aspect,target=[0,0,0]){const dist=2.20/(Math.min(1,aspect)*zoom),eye=[target[0]+dist*Math.cos(el)*Math.cos(az),target[1]+dist*Math.cos(el)*Math.sin(az),target[2]+dist*Math.sin(el)];return{eye,matrix:multiply(perspective(Math.PI/4,aspect,.012,60),lookAt(eye,target))};}
+function camera(az,el,zoom,aspect,target=[0,0,0]){const dist=2.20/Math.min(1,aspect),eye=[target[0]+dist*Math.cos(el)*Math.cos(az),target[1]+dist*Math.cos(el)*Math.sin(az),target[2]+dist*Math.sin(el)];return{eye,matrix:multiply(perspective(2*Math.atan(Math.tan(Math.PI/8)/zoom),aspect,.012,60),lookAt(eye,target))};}
 return{prepare,multiply,perspective,lookAt,camera};
 });
