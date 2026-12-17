@@ -75,3 +75,7 @@ El model tridimensional propi representa el bastidor obert i el moviment CoreXY 
 El botó «Desar G-code original» conserva el fitxer que ha carregat l'usuari, sense alterar-lo, per transferir-lo amb el procediment oficial. No s'envien ordres ni s'inicia cap impressió física. La connexió LAN amb la impressora es fa amb Creality Print segons el manual del fabricant; la màquina física i els errors tèrmics necessiten comprovació independent.
 
 Proves: `node tests/sim-studio.cjs`, `node tests/gcode-sim.cjs`, `node tests/offline-cache.cjs`.
+
+## 4.2.2 · Importació de fitxers a l'iPhone
+
+S'han tret els filtres `accept` dels selectors G-code, STL i còpies de projectes: iOS pot no reconèixer les extensions específiques d'impressió 3D i mostrar-los desactivats. Es permet triar el fitxer i es valida localment amb el parser corresponent. A Inici, «Obrir G-code o STL» identifica el tipus pel nom o una capçalera curta; G-code obre el simulador, STL es desa i obre la laminació geomètrica, una còpia de projectes obre la biblioteca. Els ZIP i 3MF no s'executen ni s'importen automàticament; cal extreure el G-code/STL des de Fitxers. La lectura usa Blob o FileReader, i el worker rep text G-code ja llegit. Proves: `node tests/file-import.cjs` i proves anteriors. No s'ha canviat la biblioteca IndexedDB.

@@ -36,12 +36,12 @@ details.textContent='';status.textContent='Cap fitxer comprovat.';status.style.c
 if(!f)return;const n=$('maxNozzle').valueAsNumber,b=$('maxBed').valueAsNumber;
 if(!Number.isFinite(n)||n<190||n>240||!Number.isFinite(b)||b<40||b>70){status.textContent='Límits fora del perfil PLA admès.';return;}
 status.textContent='Analitzant…';
-try{if(f.size>50*1024*1024)throw Error('Màxim 50 MB');const source=await f.text();if(id!==run)return;if(!source.trim()||source.includes('\0'))throw Error('Fitxer buit o binari');const r=inspectGcode(source,n,b);
+try{if(f.size>50*1024*1024)throw Error('Màxim 50 MB');const source=await PrintLabFiles.read(f,'text');if(id!==run)return;if(!source.trim()||source.includes('\0'))throw Error('Fitxer buit o binari');const r=inspectGcode(source,n,b);
 status.textContent=r.count?'ATURA: temperatura o ordre incompatible. No imprimeixis.':r.unknown.length||!r.seen?'REVISIÓ NECESSÀRIA: no es pot verificar tot el G-code.':'No s’han detectat excessos en les ordres analitzades. No és una certificació de seguretat.';
 status.style.color=r.count?'#ff9b9b':'#f6d79a';
 details.textContent=f.name+'\nBroquet màxim detectat: '+r.nozzle+' °C · Llit: '+r.bed+' °C\n'+r.issues.map(x=>'Línia '+x.line+': '+x.msg).join('\n')+(r.count>r.issues.length?'\nAltres incidències: '+(r.count-r.issues.length):'')+(r.unknown.length?'\nOrdres/macros pendents de revisar: '+r.unknown.join(', '):'')+(!r.seen?'\nNo s’ha detectat cap temperatura positiva del broquet.':'');
 }catch(e){if(id===run)status.textContent='No s’ha pogut verificar: '+e.message;}}
-$('gcodeFile').addEventListener('change',e=>{selected=e.target.files[0]||null;review();if(selected)document.dispatchEvent(new CustomEvent('printlab:simulate-gcode',{detail:selected}));});
+$('gcodeFile').addEventListener('change',e=>{selected=e.target.files[0]||null;e.target.value='';review();if(selected)document.dispatchEvent(new CustomEvent('printlab:simulate-gcode',{detail:selected}));});
 document.addEventListener('printlab:review-gcode',e=>{selected=e.detail;review();});
 for(const k of ['maxNozzle','maxBed'])$(k).addEventListener('change',review);
 })();
