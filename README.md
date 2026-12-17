@@ -89,3 +89,7 @@ Els fitxers ZIP compatibles (STL, G-code i còpies PrintLab JSON) s’obren loca
 ## 4.3.2 · Pantalla completa de la impressora virtual
 
 El botó «Pantalla completa · màquina 3D» obre el mateix simulador en una finestra modal que ocupa tota l’àrea visible de l’app. El llenç s’adapta a la relació d’aspecte real, en vertical i horitzontal, amb un límit de memòria de renderització. Controls de reproducció, avanç, estimació de temps i capes sincronitzats amb la pantalla normal, i paleta de càmera plegable. La simulació, la peça i la càmera es conserven quan es torna a l’inici. És una vista virtual, no una connexió amb la màquina física.
+
+## v4.4.0 · Màquina realista a pantalla completa
+
+Reconstrucció 3D local de la K2 SE a partir de les proporcions de referència oficials (https://wiki.creality.com/en/k2-se): estructura metàl·lica amb cantells bisellats, guies, cargols, ventiladors, pantalla il·lustrativa, plataforma i capçal mòbils. No és un CAD de fàbrica, una càmera en directe ni una connexió amb la màquina física. Quan s'obre la vista immersiva, el mode net ajusta automàticament la màquina al màxim espai disponible; «Mostrar controls» recupera la reproducció, càmera i telemetria del G-code. El dibuix es calcula localment amb més resolució en pausa i un pressupost de píxels menor durant la reproducció. No es canvien fitxers, biblioteca o G-code.

@@ -13,3 +13,13 @@ const projections=S.camera({...view,part:true},320,320,r);for(const x of [r.min[
 const messages=[],c=vm.createContext({ArrayBuffer,Float32Array,Uint8ClampedArray,console,postMessage:x=>messages.push(x)});c.self=c;c.importScripts=(...names)=>names.forEach(n=>vm.runInContext(fs.readFileSync(path.join(__dirname,'../public',n),'utf8'),c));vm.runInContext(fs.readFileSync(path.join(__dirname,'../public/sim-studio-worker.js'),'utf8'),c);
 c.onmessage({data:{type:'data',result:r}});c.onmessage({data:{type:'render',id:1,epoch:1,pos:end,width:320,height:320,view:{...view,part:true},color:[67,195,220]}});assert.equal(messages.at(-1).deposited,8);assert.equal(messages.at(-1).pixels.length,320*320*4);
 console.log('PASS 3D virtual machine: XY head, Z bed, incremental extrusion, hollow part, camera orbit and fit, and offline worker rendering.');
+const portrait={az:-1.25,el:.17,zoom:1,tight:true};
+assert.ok(S.machine().faces.length>6000,'detailed frame, monitor, motors and gantry geometry');
+const solid=S.render(null,null,portrait,390,844).pixels;let xmin=390,xmax=-1,ymin=844,ymax=-1;
+for(let y=0;y<844;y++)for(let x=0;x<390;x++){if(solid[(y*390+x)*4+3]>200){xmin=Math.min(xmin,x);xmax=Math.max(xmax,x);ymin=Math.min(ymin,y);ymax=Math.max(ymax,y);}}
+assert.ok(xmax-xmin>=390*.94&&xmin>0&&xmax<389&&ymin>0&&ymax<843,'phone model nearly full width, no clipping');
+for(const [w,h] of [[390,844],[844,390]])for(const az of [-Math.PI,-Math.PI/2,-1.25,0,Math.PI/2,Math.PI])for(const el of [-1.4,-.3,.17,1.4])for(const pos of [{x:0,y:0,z:0},{x:220,y:215,z:245}]){
+ const cam=S.camera({az,el,zoom:1,tight:true},w,h),model=S.machine(pos);
+ for(const face of model.faces)for(const p of face.slice(0,3)){const [x,y]=cam.project(...p);assert.ok(x>=-1&&x<=w+1&&y>=-1&&y<=h+1,`fit: ${w}×${h} ${az}/${el}: ${x},${y}`);}
+}
+console.log('PASS detailed machine occupies at least 94% of portrait width and fits all tested angles and travel extremes.');
