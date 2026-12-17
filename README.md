@@ -79,3 +79,9 @@ Proves: `node tests/sim-studio.cjs`, `node tests/gcode-sim.cjs`, `node tests/off
 ## 4.2.2 · Importació de fitxers a l'iPhone
 
 S'han tret els filtres `accept` dels selectors G-code, STL i còpies de projectes: iOS pot no reconèixer les extensions específiques d'impressió 3D i mostrar-los desactivats. Es permet triar el fitxer i es valida localment amb el parser corresponent. A Inici, «Obrir G-code o STL» identifica el tipus pel nom o una capçalera curta; G-code obre el simulador, STL es desa i obre la laminació geomètrica, una còpia de projectes obre la biblioteca. Els ZIP i 3MF no s'executen ni s'importen automàticament; cal extreure el G-code/STL des de Fitxers. La lectura usa Blob o FileReader, i el worker rep text G-code ja llegit. Proves: `node tests/file-import.cjs` i proves anteriors. No s'ha canviat la biblioteca IndexedDB.
+
+## 4.3.0 · Taller ampliat, ZIP i historial
+
+141 eines cercables en sis grups (23 formes, 33 detalls, 29 operacions d’edició, 23 patrons, 8 eines de treball i 25 plantilles editables). Les plantilles són punts de partida, no peces verificades mecànicament. Es desen com a projectes nous, mantenint la biblioteca anterior. El visor i el laminador utilitzen la mateixa malla.
+
+Els fitxers ZIP compatibles (STL, G-code i còpies PrintLab JSON) s’obren localment, amb selecció de fitxer, límits de mida i CRC. No es converteix la geometria 3MF nativa. El G-code llegit correctament es conserva a IndexedDB amb el fitxer original, cerca, arxiu i descàrrega (40 fitxers o 80 MB, sense eliminació automàtica). Reobrir només inicia el simulador virtual. Les dades locals necessiten còpia externa per protegir-se de la pèrdua o neteja del navegador.
