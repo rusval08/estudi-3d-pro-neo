@@ -4,17 +4,17 @@ const $=id=>document.getElementById(id),{FIELD:F,STRIDE:S,BED,positionAt,parse}=
 const canvas=$('simCanvas'),ctx=canvas.getContext('2d'),controls=['simPlay','simReset','simSpeed','simSeek','simView','simFinish'];
 let photoMode=false,photoAvailable=true,glStudio=null;
 let result=null,elapsed=0,playing=false,worker=null,loadId=0,last=0,frame=0,filename='',demoMode=false,loadedFile=null;
-const view={az:-1.25,el:.12,zoom:1,panX:0,panY:0,part:false},colors={cyan:[67,195,220],white:[220,223,227],graphite:[99,108,119],orange:[227,137,68],green:[94,186,133]};
+const view={az:-1.25,el:.10,zoom:1,panX:0,panY:0,part:false},colors={cyan:[67,195,220],white:[220,223,227],graphite:[99,108,119],orange:[227,137,68],green:[94,186,133]};
 let studio=null,busy=false,pending=null,epoch=0,serial=0,color=colors.cyan,pan=false,immersive=false,previousScroll=0,fullPlaceholder=null,fullFallback=false;const pointers=new Map();
 function makeStudio(){try{const w=new Worker(new URL('sim-studio-worker.js',document.baseURI));w.onmessage=({data})=>{busy=false;if(data.epoch===epoch){if(data.pixels){const size=lastSize;ctx.putImageData(new ImageData(data.pixels,size[0],size[1]),0,0);}else if(data.error)$('simViewStatus').textContent=data.error;}if(pending){const p=pending;pending=null;renderFrame(p);}};w.onerror=()=>{w.terminate();studio=null;busy=false;const p=pending;pending=null;if(p)renderFrame(p);};studio=w;}catch{studio=null;}}
 let lastSize=[canvas.width,canvas.height];
-try{const gpuCanvas=document.createElement('canvas');glStudio=new PrintLabStudioGL.Studio(gpuCanvas,PrintLabStudio);}catch(e){glStudio=null;}
+try{const gpuCanvas=document.createElement('canvas');glStudio=new PrintLabStudioGL.Studio(gpuCanvas,PrintLabStudio);}catch(e){console.info("Motor gràfic local de reserva:",e.message);glStudio=null;}
 if(!glStudio)makeStudio();
 function resetPaths(){/* Geometry and its rendered frames are derived from the source G-code. */}
 function setStudioData(){epoch++;pending=null;if(studio)studio.postMessage({type:'data',result:result?{data:result.data,count:result.count,min:result.min,max:result.max}:null});}
-function resetCamera(part=view.part){Object.assign(view,{az:-1.25,el:.12,zoom:1,panX:0,panY:0,part});$('simOrientation').value='perspective';}
+function resetCamera(part=view.part){Object.assign(view,{az:-1.25,el:.10,zoom:1,panX:0,panY:0,part});$('simOrientation').value='perspective';}
 function renderFrame(p){const w=p.width,h=p.height;if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}lastSize=[w,h];if(glStudio){try{glStudio.render(result,p.pos,p.view,w,h,p.color);ctx.clearRect(0,0,w,h);ctx.drawImage(glStudio.canvas,0,0);return;}catch(e){console.warn('Visor WebGL: motor local de reserva',e.message);glStudio=null;makeStudio();if(studio)studio.postMessage({type:'data',result:result?{data:result.data,count:result.count,min:result.min,max:result.max}:null});$('simRepresentationLabel').textContent='MODEL 3D VIRTUAL';}}if(studio){busy=true;studio.postMessage(p);}else{try{const r=PrintLabStudio.render(result,p.pos,p.view,w,h,p.color);ctx.putImageData(new ImageData(r.pixels,w,h),0,0);}catch(e){$('simViewStatus').textContent=e.message;}}}
-function scene(pos){if(photoMode||!canvas.clientWidth)return;let w,h;if(immersive){const cw=canvas.clientWidth,ch=canvas.clientHeight;if(!cw||!ch)return;const dpr=Math.min(devicePixelRatio||1,playing?1.5:2.1,(playing?1300:1800)/Math.max(cw,ch),Math.sqrt((playing?850000:1550000)/(cw*ch)));w=Math.max(1,Math.round(cw*dpr));h=Math.max(1,Math.round(ch*dpr));}else{w=Math.max(300,Math.min(680,Math.round(canvas.clientWidth*Math.min(devicePixelRatio||1,1.5))));h=Math.round(w*1.04);}const req={type:'render',id:++serial,epoch,pos,view:{...view,tight:immersive},width:w,height:h,color};if(studio&&busy){pending=req;return;}renderFrame(req);}
+function scene(pos){if(photoMode||!canvas.clientWidth)return;let w,h;if(immersive){const cw=canvas.clientWidth,ch=canvas.clientHeight;if(!cw||!ch)return;const dpr=Math.min(devicePixelRatio||1,playing?(glStudio?1.5:1.15):2.1,(playing?(glStudio?1300:1000):1800)/Math.max(cw,ch),Math.sqrt((playing?(glStudio?850000:600000):1550000)/(cw*ch)));w=Math.max(1,Math.round(cw*dpr));h=Math.max(1,Math.round(ch*dpr));}else{w=Math.max(300,Math.min(680,Math.round(canvas.clientWidth*Math.min(devicePixelRatio||1,1.5))));h=Math.round(w*1.04);}const req={type:'render',id:++serial,epoch,pos,view:{...view,tight:immersive},width:w,height:h,color};if(studio&&busy){pending=req;return;}renderFrame(req);}
 function redraw(){scene(result?positionAt(result,elapsed):null);}
 function time(v){if(!Number.isFinite(v))return '—';v=Math.max(0,Math.round(v));const h=Math.floor(v/3600),m=Math.floor(v%3600/60),s=v%60;return h?h+' h '+String(m).padStart(2,'0')+' min':m+' min '+String(s).padStart(2,'0')+' s';}
 function num(v,dec=0,suffix=''){return Number.isFinite(v)?v.toLocaleString('ca-ES',{maximumFractionDigits:dec})+suffix:'—';}
@@ -33,7 +33,7 @@ $('simFile').addEventListener('change',async e=>{let file=e.target.files[0];e.ta
 document.addEventListener('printlab:simulate-gcode',e=>{load(e.detail);});
 $('simDemo').addEventListener('click',demo);$('simPlay').addEventListener('click',()=>{if(!result)return;setPhoto(false);if(playing){pause();paint();return;}if(elapsed>=result.seconds){elapsed=0;resetPaths();}playing=true;last=0;schedule();});$('simReset').addEventListener('click',()=>{pause();elapsed=0;resetPaths();paint();});$('simSeek').addEventListener('input',()=>{if(!result)return;setPhoto(false);pause();elapsed=Number($('simSeek').value)/1000*result.seconds;paint();});$('simView').addEventListener('click',()=>{if(!result)return;resetCamera(!view.part);$('simView').textContent=view.part?'Veure màquina':'Veure peça';$('simView').setAttribute('aria-pressed',String(view.part));redraw();});
 $('simFinish').addEventListener('click',()=>{if(!result)return;setPhoto(false);pause();elapsed=result.seconds;resetCamera(true);$('simView').textContent='Veure màquina';$('simView').setAttribute('aria-pressed','true');paint();});
-$('simOrientation').addEventListener('change',()=>{const v=$('simOrientation').value;const angles={perspective:[-1.25,.12],front:[-Math.PI/2,0],back:[Math.PI/2,0],right:[0,0],left:[Math.PI,0],top:[-Math.PI/2,1.553],bottom:[-Math.PI/2,-1.553]};[view.az,view.el]=angles[v];view.panX=view.panY=0;redraw();});
+$('simOrientation').addEventListener('change',()=>{const v=$('simOrientation').value;const angles={perspective:[-1.25,.10],front:[-Math.PI/2,0],back:[Math.PI/2,0],right:[0,0],left:[Math.PI,0],top:[-Math.PI/2,1.553],bottom:[-Math.PI/2,-1.553]};[view.az,view.el]=angles[v];view.panX=view.panY=0;redraw();});
 const zoomBy=f=>{view.zoom=Math.max(.35,Math.min(8,view.zoom*f));redraw();};
 $('simZoomIn').addEventListener('click',()=>zoomBy(1.3));$('simZoomOut').addEventListener('click',()=>zoomBy(1/1.3));$('simCenter').addEventListener('click',()=>{resetCamera();redraw();});
 $('simRotateLeft').addEventListener('click',()=>{view.az-=Math.PI/6;redraw();});$('simRotateRight').addEventListener('click',()=>{view.az+=Math.PI/6;redraw();});
@@ -77,7 +77,7 @@ function setPhoto(on){
  $('simVisual').classList.toggle('photo-view',photoMode);
  $('simPhotoToggle').textContent=photoMode?'Girar en 3D':'Maqueta';
  $('simPhotoToggle').setAttribute('aria-pressed',String(photoMode));
- $('simRepresentationLabel').textContent=photoMode?'MAQUETA · PEÇA D’EXEMPLE':glStudio?'MODEL 3D · MATERIALS REALISTES':'MODEL 3D VIRTUAL';
+ $('simRepresentationLabel').textContent=photoMode?'MAQUETA · PEÇA D’EXEMPLE':glStudio?'MODEL 3D · MATERIALS REALISTES':'MODEL 3D · MOTOR LOCAL';
  $('simViewStatus').textContent=photoMode?'Maqueta il·lustrativa · no és la impressió actual':'Arrossega per girar · pessiga per ampliar';
 }
 $('simPhotoToggle').addEventListener('click',()=>{setPhoto(!photoMode);paint();});

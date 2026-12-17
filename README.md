@@ -101,3 +101,7 @@ La maqueta visual aprovada per l'usuari es mostra per defecte al tauler i a pant
 ## v4.6.0 · Estudi 3D de materials realistes
 
 El model interactiu torna a ser la vista principal. WebGL 2 local amb geometria bisellada/arrodonida, materials diferenciats (metall, acer, vidre, plàstic i textura de plataforma), llums d'estudi, ombres de profunditat i rètols de textura. Els grups de la plataforma, eix Y, capçal i tub flexible es mouen independentment a partir del G-code. El dibuix del filament és instanciat i manté el moviment parcial més recent; amb molts segments canvia a línies per limitar recursos. Si WebGL 2 no està disponible es manté el motor local per software i la maqueta de referència. No és un CAD oficial ni una reconstrucció fotogramètrica de la unitat física.
+
+## v4.6.1 · Materials i ombres també sense GPU
+
+El motor local per software dibuixa els bisells amb normals interpolades, reflexos per material, textura d'epoxi i un mapa d'ombres filtrat. Quan OffscreenCanvas està disponible dibuixa també les etiquetes tipogràfiques. S'han ajustat les proporcions del capçal i la separació de la plataforma, i es redueix la resolució durant la reproducció per limitar el cost al mòbil.

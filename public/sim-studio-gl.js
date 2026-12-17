@@ -16,7 +16,7 @@ const vhead='#version 300 es\nprecision highp float;\n';
 const mainVS=vhead+`
 layout(location=0)in vec3 aPosition;layout(location=1)in vec3 aNormal;layout(location=2)in vec3 aColor;layout(location=3)in float aKind;layout(location=7)in float aGroup;
 uniform mat4 uMatrix,uLight;uniform vec3 uMotion;out vec3 vPos,vNormal,vColor;out vec4 vShadow;flat out float vKind;
-void main(){vPos=aPosition;if(aGroup>.5&&aGroup<1.5)vPos.z+=uMotion.z;else if(aGroup>1.5&&aGroup<2.5)vPos.y+=uMotion.y;else if(aGroup>2.5&&aGroup<3.5)vPos.xy+=uMotion.xy;else if(aGroup>3.5)vPos.xy+=uMotion.xy*(1.-clamp((aPosition.y-55.)/175.,0.,1.));vNormal=aNormal;vColor=aColor;vKind=aKind;vShadow=uLight*vec4(vPos,1.);gl_Position=uMatrix*vec4(vPos,1.);}`;
+void main(){vPos=aPosition;if(aGroup>.5&&aGroup<1.5)vPos.z+=uMotion.z;else if(aGroup>1.5&&aGroup<2.5)vPos.y+=uMotion.y;else if(aGroup>2.5&&aGroup<3.5)vPos.xy+=uMotion.xy;else if(aGroup>3.5)vPos.xy+=uMotion.xy*(1.-clamp((aPosition.y-25.)/205.,0.,1.));vNormal=aNormal;vColor=aColor;vKind=aKind;vShadow=uLight*vec4(vPos,1.);gl_Position=uMatrix*vec4(vPos,1.);}`;
 const pathVS=vhead+`
 layout(location=0)in vec3 aRing;layout(location=4)in vec3 aA;layout(location=5)in vec3 aB;layout(location=6)in float aR;
 uniform mat4 uMatrix,uLight;uniform vec3 uFilament;uniform float uOffset,uFraction,uLine;uniform int uLast;
@@ -130,7 +130,7 @@ class Studio{
   const tex=g.createTexture();g.bindTexture(g.TEXTURE_2D,tex);g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL,true);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,c);g.generateMipmap(g.TEXTURE_2D);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);this.textures[name]=tex;
  }g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL,false);}
  update(result,pos,part){const g=this.gl;if(result!==this.previous){this.previous=result;this.pathInfo=deposited(result);g.bindBuffer(g.ARRAY_BUFFER,this.instanceBuffer);g.bufferData(g.ARRAY_BUFFER,this.pathInfo.data,g.STATIC_DRAW);}
- if(part)return;this.motion=pos?[clamp(pos.x,0,220)-110,clamp(pos.y,0,215)-55,180-clamp(pos.z,0,245)]:[0,0,0];
+ if(part)return;this.motion=pos?[clamp(pos.x,0,220)-110,clamp(pos.y,0,215)-25,180-clamp(pos.z,0,245)]:[0,0,0];
  if(!this.currentModel){this.currentModel=this.S.machine();const a=geometry(this.currentModel,this.S.materials);this.modelCount=a.length/11;g.bindBuffer(g.ARRAY_BUFFER,this.model);g.bufferData(g.ARRAY_BUFFER,a,g.STATIC_DRAW);}
 
  }

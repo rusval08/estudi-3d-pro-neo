@@ -2,7 +2,7 @@
  * Orthographic camera, solid shaded machine, shared depth buffer and deposited toolpath. */
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.PrintLabStudio=api;})(typeof self!=='undefined'?self:globalThis,function(){
 'use strict';
-const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),TAU=Math.PI*2,NOZZLE=285;
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),TAU=Math.PI*2,NOZZLE=260;
 /* Reference proportions: Creality K2 SE official 355×355×482 mm exterior,
  * 220×215×245 mm build volume. This is a locally rendered approximation,
  * not a factory CAD model. The interpreted G-code remains in millimetres. */
@@ -10,7 +10,7 @@ const C={base:[52,55,59],frame:[77,80,85],edge:[113,118,125],trim:[35,37,40],dar
 const corners=(lo,hi)=>{const a=[];for(const x of [lo[0],hi[0]])for(const y of [lo[1],hi[1]])for(const z of [lo[2],hi[2]])a.push([x,y,z]);return a;};
 // Stable fit envelope covers the frame, screen and movable filament guide.
 // Keeping the view independent of the current head/bed position avoids zoom jumps.
-const FIT_POINTS=[...corners([-64,-65,-82],[284,277,380]),...corners([150,-91,-58],[267,-38,18]),...corners([-3,-3,333],[223,244,401])];
+const FIT_POINTS=[...corners([-64,-65,-82],[284,277,380]),...corners([150,-91,-58],[267,-38,18]),...corners([-3,-3,333],[223,244,424])];
 function camera(view,w,h,result){
  const part=!!view.part,points=part&&result?corners(result.min,result.max):FIT_POINTS,target=part&&result?result.min.map((x,i)=>(x+result.max[i])/2):[110,107.5,145];
  const az=view.az||0,el=clamp(view.el??.24,-1.553,1.553),sa=Math.sin(az),ca=Math.cos(az),se=Math.sin(el),ce=Math.cos(el),right=[-sa,ca,0],up=[-se*ca,-se*sa,ce],toward=[ce*ca,ce*sa,se];
@@ -22,7 +22,7 @@ function camera(view,w,h,result){
  return{project,scale,toward,part};
 }
 function machine(pos){
- const faces=[],lines=[],decals=[];let group=0;const position=pos||{x:110,y:55,z:180},x=clamp(position.x,0,220),y=clamp(position.y,0,215),z=clamp(position.z,0,245),bedZ=NOZZLE-z;
+ const faces=[],lines=[],decals=[];let group=0;const position=pos||{x:110,y:25,z:180},x=clamp(position.x,0,220),y=clamp(position.y,0,215),z=clamp(position.z,0,245),bedZ=NOZZLE-z;
  function tri(a,b,c,color,normals){faces.push([a,b,c,color,normals,group]);}
  function quad(a,b,c,d,color){tri(a,b,c,color);tri(a,c,d,color);}
  function box(x,y,z,w,d,h,color){if(w<=0||d<=0||h<=0)return;const a=[x,y,z],b=[x+w,y,z],c=[x+w,y+d,z],e=[x,y+d,z],A=[x,y,z+h],B=[x+w,y,z+h],D=[x,y+d,z+h],E=[x+w,y+d,z+h];quad(a,e,c,b,color);quad(A,B,E,D,color);quad(a,b,B,A,color);quad(b,c,E,B,color);quad(c,e,D,E,color);quad(e,a,A,D,color);}
@@ -88,7 +88,7 @@ function machine(pos){
   group=0;bevel(xx-10,209,309,20,32,12,2,C.trim);bevel(xx-9,207,-20,18,30,10,2,C.trim);
  }
  // Moving heated platform with realistic layered build plate and front grip.
- group=1; bevel(-28,198,bedZ-20,276,19,11,2,C.base);bevel(-9,-9,bedZ-10,238,233,10,2,C.frame);
+ group=1; bevel(-28,198,bedZ-20,276,19,11,2,C.base);bevel(-9,-9,bedZ-10,238,233,8.75,2,C.frame);
  bevel(-4,-4,bedZ-1.15,228,223,1.15,.3,C.bed);bevel(-6,-13,bedZ-13,232,7,11,1.4,C.trim);bevel(-1,-18,bedZ-10,44,12,6,1,C.base);
  letters('K2 SE',3,-18.2,bedZ-8.8,4.5,C.white);decals.push({kind:'bed',group:1,points:[[0,-18.3,bedZ-10],[44,-18.3,bedZ-10],[44,-18.3,bedZ-4],[0,-18.3,bedZ-4]]});decals.push({kind:'volume',group:1,points:[[106,-13.3,bedZ-12],[222,-13.3,bedZ-12],[222,-13.3,bedZ-4],[106,-13.3,bedZ-4]]});
  letters('VOLUME',151,-13.3,bedZ-8,3.4,[185,192,196]);
@@ -104,17 +104,18 @@ function machine(pos){
  const scr=(u,v,w,h,col)=>{displayLayer++;quad(screen(u,v),screen(u+w,v),screen(u+w,v+h),screen(u,v+h),col);};
  scr(.035,.045,.93,.91,C.edge);scr(.055,.075,.89,.85,C.screen);
  decals.push({kind:'screen',points:[screen(.20,.18),screen(.80,.18),screen(.80,.81),screen(.20,.81)].map(p=>[p[0],p[1]-.25,p[2]+.2])});
+ const logo=[[.5,.74],[.33,.43],[.50,.50],[.67,.43],[.5,.74]];for(let i=1;i<logo.length;i++)line(screen(...logo[i-1]),screen(...logo[i]),[140,198,84],1.2,true);
  // Kinematics: metal Y rails, belt assemblies and sliding X gantry.
  for(const xx of [-29,249]){
-  tube([xx,-26,NOZZLE+28],[xx,245,NOZZLE+28],3.8,C.silver,14);
-  group=2;bevel(xx-8,y-15,NOZZLE+17,16,30,24,2.3,C.trim);
-  group=0;bevel(xx-10,-30,NOZZLE+17,20,24,24,2,C.base);bevel(xx-10,227,NOZZLE+17,20,24,24,2,C.base);
-  box(xx-1,-23,NOZZLE+35,2,263,1.2,C.rubber);
+  tube([xx,-26,NOZZLE+53],[xx,245,NOZZLE+53],3.8,C.silver,14);
+  group=2;bevel(xx-8,y-15,NOZZLE+42,16,30,24,2.3,C.trim);
+  group=0;bevel(xx-10,-30,NOZZLE+42,20,24,24,2,C.base);bevel(xx-10,227,NOZZLE+42,20,24,24,2,C.base);
+  box(xx-1,-23,NOZZLE+77,2,263,1.2,C.rubber);
  }
- group=2;bevel(-28,y-7,NOZZLE+20,276,16,17,1.8,C.metal);tube([-27,y-10,NOZZLE+18],[247,y-10,NOZZLE+18],3,C.silver,24);bevel(-27,y-11,NOZZLE+38,274,6,4,.65,C.silver);for(let i=-16;i<=235;i+=17)boltY(i,y-11.2,NOZZLE+40,1.05);
- box(-26,y+1,NOZZLE+34,272,4,2,C.rubber);for(let i=-20;i<246;i+=12)line([i,y+1.1,NOZZLE+36.2],[i,y+4.8,NOZZLE+36.2],C.edge,.18);
+ group=2;bevel(-28,y-7,NOZZLE+45,276,16,17,1.8,C.trim);tube([-27,y-10,NOZZLE+43],[247,y-10,NOZZLE+43],3,C.silver,24);bevel(-27,y-11,NOZZLE+63,274,6,4,.65,C.silver);for(let i=-16;i<=235;i+=17)boltY(i,y-11.2,NOZZLE+65,1.05);
+ box(-26,y+1,NOZZLE+59,272,4,2,C.rubber);for(let i=-20;i<246;i+=12)line([i,y+1.1,NOZZLE+61.2],[i,y+4.8,NOZZLE+61.2],C.edge,.18);
  // Realistic side motor housings; yellow hot-surface style identifiers.
- for(const xx of [-26,229]){bevel(xx,y-1,NOZZLE+1,21,19,25,2.2,C.base);const wx=xx+10.5,wy=y-1.2,wz=NOZZLE+13;tri([wx-3.1,wy,wz-2.4],[wx+3.1,wy,wz-2.4],[wx,wy,wz+3.4],C.warning);line([wx,wy-.1,wz-1],[wx,wy-.1,wz+1],C.dark,.36);}
+ for(const xx of [-26,229]){bevel(xx,y-1,NOZZLE+26,21,19,25,2.2,C.base);const wx=xx+10.5,wy=y-1.2,wz=NOZZLE+38;tri([wx-3.1,wy,wz-2.4],[wx+3.1,wy,wz-2.4],[wx,wy,wz+3.4],C.warning);line([wx,wy-.1,wz-1],[wx,wy-.1,wz+1],C.dark,.36);}
  // Extruder carriage, contoured dark front cover, metal fan bezel and real vent slots.
  group=3;const headFaceStart=faces.length,headLineStart=lines.length;
  bevel(x-20,y-16,NOZZLE+6,40,33,45,5.8,C.frame);bevel(x-17,y-18,NOZZLE+12,34,8,34,3,C.trim);
@@ -129,26 +130,63 @@ function machine(pos){
  for(let i=0;i<5;i++){box(x+19.2,y-8,NOZZLE+15+i*5,1.1,13,1.6,C.dark);box(x-20.3,y-8,NOZZLE+15+i*5,1.1,13,1.6,C.dark);}
  bevel(x-10,y-9,NOZZLE+5,20,18,8,2,C.rubber);bevel(x-7,y-6,NOZZLE+3,14,12,4,.8,C.gold);tube([x,y,NOZZLE],[x,y,NOZZLE+5],.42,C.gold,16,3.1);
  // Increase head housing to match the reference silhouette without moving the nozzle.
- const transform=p=>[x+(p[0]-x)*1.37,y+(p[1]-y)*1.28,NOZZLE+(p[2]-NOZZLE)*1.20],tn=n=>{const a=[n[0]/1.37,n[1]/1.28,n[2]/1.20],l=Math.hypot(...a)||1;return a.map(v=>v/l);};
+ const transform=p=>[x+(p[0]-x)*1.37,y+(p[1]-y)*1.28,NOZZLE+(p[2]-NOZZLE)*1.52],tn=n=>{const a=[n[0]/1.37,n[1]/1.28,n[2]/1.52],l=Math.hypot(...a)||1;return a.map(v=>v/l);};
  for(let i=headFaceStart;i<faces.length;i++){const f=faces[i];for(let j=0;j<3;j++)f[j]=transform(f[j]);if(f[4])f[4]=f[4].map(tn);}
  for(let i=headLineStart;i<lines.length;i++){const l=lines[i];l[0]=transform(l[0]);l[1]=transform(l[1]);}
  // Flexible filament / harness arc with darker protective tubing and reflective edge.
- group=4;let last=[x,y,NOZZLE+60];for(let i=1;i<=24;i++){const t=i/24,q=[x+(110-x)*t,y+(230-y)*t,NOZZLE+60+53*Math.sin(t*Math.PI)-6*t];tube(last,q,3.1,C.trim,16);line([last[0]-.9,last[1],last[2]+1.6],[q[0]-.9,q[1],q[2]+1.6],C.edge,.45);last=q;}
+ group=4;let last=[x,y,NOZZLE+77];for(let i=1;i<=24;i++){const t=i/24,q=[x+(110-x)*t,y+(230-y)*t,NOZZLE+77+76*Math.sin(t*Math.PI)-6*t];tube(last,q,3.1,C.trim,16);line([last[0]-.9,last[1],last[2]+1.6],[q[0]-.9,q[1],q[2]+1.6],C.edge,.45);last=q;}
  return{faces,lines,decals,bedZ,head:[x,y,NOZZLE]};
+}
+const unit3=v=>{const l=Math.hypot(...v)||1;return v.map(n=>n/l);},dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const keyLight=unit3([-.43,-.56,.74]),sideLight=unit3([.82,-.26,.51]),rimLight=unit3([.24,.83,.5]),stripLight=unit3([-.45,-.75,.48]);
+function lighting(col,normal,eye){
+ const n=dot3(normal,eye)<0?normal.map(v=>-v):normal,ne=Math.max(0,dot3(n,eye)),r=n.map((v,i)=>2*ne*v-eye[i]);
+ const chrome=col===C.silver||col===C.metal||col===C.gold||col[0]>165&&col[0]<200&&col[1]>165,paint=col===C.frame||col===C.base||col===C.edge,glass=col===C.screen,rough=chrome?.2:paint?.33:glass?.13:.7;
+ const pow=(l,p)=>Math.pow(Math.max(0,dot3(r,l)),p),ref=pow(keyLight,4+20*(1-rough)),side=pow(sideLight,4+26*(1-rough)),rim=pow(rimLight,7+38*(1-rough)),strip=pow(stripLight,8+57*(1-rough)),f=(1-ne)**4;
+ const nl=Math.max(0,dot3(n,keyLight)),nf=Math.max(0,dot3(n,sideLight)),nr=Math.max(0,dot3(n,rimLight)),metal=chrome?.9:paint?.65:0;
+ const base=col.map(v=>(v/255)**2.2),sky=.25+.18*Math.max(n[2],0)+.06*Math.max(n[0],0),lit=[],shadowed=[];
+ for(let i=0;i<3;i++){const f0=.035+(base[i]-.035)*metal+f*.08,ambient=base[i]*(sky*(1-metal*.35)+(1-metal*.48)*(.40*nf+.25*nr))+f0*(.75*side+.58*rim)+(.025+i*.009)*f,direct=base[i]*(1-metal*.48)*1.26*nl+f0*(1.22*ref+1.15*strip),tone=v=>255*Math.pow(clamp(v/(1+.36*v),0,1),1/2.2);
+  if(glass){lit.push(tone(base[i]*.42+.1*(side*.33+ref*.46+f*.42)));shadowed.push(lit[i]*.82);}
+  else{lit.push(tone(ambient+direct));shadowed.push(tone(ambient+direct*.43));}
+ }
+ return[...lit,...shadowed];
+}
+const decalCache=new Map();
+function decalTexture(name){
+ if(decalCache.has(name))return decalCache.get(name);if(typeof OffscreenCanvas==='undefined')return null;
+ try{const [w,h]=name==='screen'?[256,256]:name==='brand'?[512,90]:name==='bed'?[256,70]:[512,50],c=new OffscreenCanvas(w,h),x=c.getContext('2d');x.textAlign='center';x.textBaseline='middle';
+ if(name==='brand'){x.fillStyle='#eeeeef';x.font='italic bold 63px sans-serif';x.fillText('CREALITY',w/2,h/2,w*.94);}
+ if(name==='bed'){x.fillStyle='#dedfe0';x.fillRect(1,1,w-2,h-2);x.fillStyle='#222325';x.font='bold 55px sans-serif';x.fillText('K2 SE',w/2,h/2,w*.93);}
+ if(name==='volume'){x.fillStyle='#cfced0';x.font='32px sans-serif';x.fillText('220 × 215 × 245 mm',w/2,h/2,w*.96);}
+ if(name==='screen'){x.strokeStyle='#8cce59';x.lineWidth=10;x.lineJoin='round';x.beginPath();x.moveTo(128,36);x.lineTo(76,126);x.lineTo(128,105);x.lineTo(177,126);x.closePath();x.stroke();x.fillStyle='#d9dbdc';x.font='italic bold 36px sans-serif';x.fillText('CREALITY',128,165,230);}
+ const tex={w,h,data:x.getImageData(0,0,w,h).data};decalCache.set(name,tex);return tex;
+ }catch{return null;}
 }
 function render(result,pos,view,w,h,filament=[67,195,220]){
  const pixels=new Uint8ClampedArray(w*h*4),depth=new Float32Array(w*h);depth.fill(Infinity);const cam=camera(view,w,h,result),P=cam.project,scale=cam.scale;
  const shade=(color,l)=>color.map(v=>clamp(Math.round(v*l),0,255));
  function dot(ix,iy,z,color){if(ix<0||ix>=w||iy<0||iy>=h)return;const k=iy*w+ix;if(z>=depth[k])return;depth[k]=z;const o=k*4;pixels[o]=color[0];pixels[o+1]=color[1];pixels[o+2]=color[2];pixels[o+3]=255;}
- function triangle(a,b,c,col){
+ const shadowSize=512,lightCam=camera({az:-2.23,el:.92,zoom:.96},shadowSize,shadowSize,null),L=lightCam.project,shadowMap=new Float32Array(shadowSize*shadowSize);shadowMap.fill(Infinity);
+ function shadowTriangle(a,b,c){
+  const u=L(...a),v=L(...b),q=L(...c),ax=v[0]-u[0],ay=v[1]-u[1],bx=q[0]-u[0],by=q[1]-u[1],ar=ax*by-ay*bx;if(Math.abs(ar)<1e-7)return;
+  const x0=Math.max(0,Math.ceil(Math.min(u[0],v[0],q[0])-.5)),x1=Math.min(shadowSize-1,Math.floor(Math.max(u[0],v[0],q[0])-.5)),y0=Math.max(0,Math.ceil(Math.min(u[1],v[1],q[1])-.5)),y1=Math.min(shadowSize-1,Math.floor(Math.max(u[1],v[1],q[1])-.5)),inv=1/ar,dz=v[2]-u[2],dz2=q[2]-u[2];
+  for(let y=y0;y<=y1;y++){let s=((x0+.5-u[0])*by-(y+.5-u[1])*bx)*inv,t=(ax*(y+.5-u[1])-ay*(x0+.5-u[0]))*inv;for(let x=x0;x<=x1;x++,s+=by*inv,t-=ay*inv){if(s<-.00001||t<-.00001||s+t>1.00001)continue;const z=u[2]+s*dz+t*dz2,k=y*shadowSize+x;if(z<shadowMap[k])shadowMap[k]=z;}}
+ }
+ function raster(a,b,c,col,ns=null,tex=null,uvs=null){
   const u=P(...a),v=P(...b),q=P(...c),ax=v[0]-u[0],ay=v[1]-u[1],bx=q[0]-u[0],by=q[1]-u[1],ar=ax*by-ay*bx;if(Math.abs(ar)<1e-7)return;
   const x0=Math.max(0,Math.ceil(Math.min(u[0],v[0],q[0])-.5)),x1=Math.min(w-1,Math.floor(Math.max(u[0],v[0],q[0])-.5)),y0=Math.max(0,Math.ceil(Math.min(u[1],v[1],q[1])-.5)),y1=Math.min(h-1,Math.floor(Math.max(u[1],v[1],q[1])-.5));if(x0>x1||y0>y1)return;
-  const m=b.map((x,i)=>x-a[i]),n=c.map((x,i)=>x-a[i]),normal=[m[1]*n[2]-m[2]*n[1],m[2]*n[0]-m[0]*n[2],m[0]*n[1]-m[1]*n[0]],l=Math.hypot(...normal)||1;for(let i=0;i<3;i++)normal[i]/=l;
-  if(normal.reduce((s,n,i)=>s+n*cam.toward[i],0)<0)for(let i=0;i<3;i++)normal[i]*=-1;
-  const key=[-.48,-.64,.6],fill=[.55,.47,.69],diff=Math.max(0,key.reduce((t,v,i)=>t+v*normal[i],0)),rim=Math.max(0,fill.reduce((t,v,i)=>t+v*normal[i],0));
-  const half=key.map((v,i)=>v+cam.toward[i]),hl=Math.hypot(...half)||1,ndh=Math.max(0,half.reduce((t,v,i)=>t+v/hl*normal[i],0)),metal=[C.frame,C.edge,C.metal,C.silver,C.gold,C.base].includes(col),spec=Math.pow(ndh,metal?18:32)*(metal?42:9),lit=.58+.71*diff+.27*rim;
-  const color=col.map((v,i)=>clamp(Math.round(v*lit+spec*(i===2?1.02:1)),0,255)),inv=1/ar;
-  for(let y=y0;y<=y1;y++){let s=((x0+.5-u[0])*by-(y+.5-u[1])*bx)*inv,t=(ax*(y+.5-u[1])-ay*(x0+.5-u[0]))*inv;for(let x=x0;x<=x1;x++,s+=by*inv,t-=ay*inv){if(s<-.00001||t<-.00001||s+t>1.00001)continue;dot(x,y,u[2]+s*(v[2]-u[2])+t*(q[2]-u[2]),color);}}
+  const inv=1/ar,dz=v[2]-u[2],dz2=q[2]-u[2],l0=L(...a),l1=L(...b),l2=L(...c),lx=l1[0]-l0[0],ly=l1[1]-l0[1],lz=l1[2]-l0[2],lx2=l2[0]-l0[0],ly2=l2[1]-l0[1],lz2=l2[2]-l0[2];
+  const m=b.map((x,i)=>x-a[i]),n=c.map((x,i)=>x-a[i]),normal=unit3([m[1]*n[2]-m[2]*n[1],m[2]*n[0]-m[0]*n[2],m[0]*n[1]-m[1]*n[0]]),v0=lighting(col,ns?.[0]||normal,cam.toward),v1=ns?lighting(col,ns[1],cam.toward):v0,v2=ns?lighting(col,ns[2],cam.toward):v0;
+  const dif1=v1.map((v,i)=>v-v0[i]),dif2=v2.map((v,i)=>v-v0[i]),grain=col===C.bed?8:col===C.frame||col===C.base?3:1;
+  for(let y=y0;y<=y1;y++){let s=((x0+.5-u[0])*by-(y+.5-u[1])*bx)*inv,t=(ax*(y+.5-u[1])-ay*(x0+.5-u[0]))*inv;for(let x=x0;x<=x1;x++,s+=by*inv,t-=ay*inv){if(s<-.00001||t<-.00001||s+t>1.00001)continue;const z=u[2]+s*dz+t*dz2,k=y*w+x,o=k*4;if(z>=depth[k])continue;
+   if(tex){const U=uvs[0][0]+s*(uvs[1][0]-uvs[0][0])+t*(uvs[2][0]-uvs[0][0]),V=uvs[0][1]+s*(uvs[1][1]-uvs[0][1])+t*(uvs[2][1]-uvs[0][1]),i=(clamp(Math.floor((1-V)*tex.h),0,tex.h-1)*tex.w+clamp(Math.floor(U*tex.w),0,tex.w-1))*4,alpha=tex.data[i+3]/255;if(alpha<.025)continue;for(let c=0;c<3;c++)pixels[o+c]=pixels[o+c]*(1-alpha)+tex.data[i+c]*alpha;pixels[o+3]=255;continue;}
+   const sx=l0[0]+s*lx+t*lx2,sy=l0[1]+s*ly+t*ly2,sz=l0[2]+s*lz+t*lz2-1.8,ix=Math.floor(sx),iy=Math.floor(sy);let shadow=1;
+   if(ix>3&&iy>3&&ix<shadowSize-4&&iy<shadowSize-4){const si=iy*shadowSize+ix,fx=sx-ix,fy=sy-iy;
+    shadow=(((sz<=shadowMap[si]?1:0)*(1-fx)+(sz<=shadowMap[si+1]?1:0)*fx)*(1-fy)+((sz<=shadowMap[si+shadowSize]?1:0)*(1-fx)+(sz<=shadowMap[si+shadowSize+1]?1:0)*fx)*fy)*.40+((sz<=shadowMap[si-3*shadowSize-1]?1:0)+(sz<=shadowMap[si+3*shadowSize+1]?1:0)+(sz<=shadowMap[si+shadowSize-3]?1:0)+(sz<=shadowMap[si-shadowSize+3]?1:0))*.15;}
+   let hash=Math.imul(x^Math.imul(y,374761393),668265263);hash=Math.imul(hash^(hash>>>13),1274126177);const noise=((hash>>>10)&255)/255-.5;
+   for(let j=0;j<3;j++){const lit=v0[j]+s*dif1[j]+t*dif2[j],dark=v0[j+3]+s*dif1[j+3]+t*dif2[j+3];pixels[o+j]=dark+(lit-dark)*shadow+grain*noise;}
+   pixels[o+3]=255;depth[k]=z;
+  }}
  }
  function segment(a,b,col,r,bead=false){
   const p=P(a[0],a[1],a[2]),q=P(b[0],b[1],b[2]),dx=q[0]-p[0],dy=q[1]-p[1],dz=q[2]-p[2],rad=clamp(r*scale,bead?.67:.4,bead?6:9);
@@ -163,7 +201,9 @@ function render(result,pos,view,w,h,filament=[67,195,220]){
  if(!view.part){
   const [sx,sy]=P(110,107.5,-81),rx=Math.max(12,scale*202),ry=Math.max(5,scale*(35+Math.abs(Math.sin(view.el||0))*85));
   for(let yy=Math.max(0,Math.floor(sy-ry));yy<Math.min(h,sy+ry);yy++)for(let xx=Math.max(0,Math.floor(sx-rx));xx<Math.min(w,sx+rx);xx++){const rr=((xx-sx)/rx)**2+((yy-sy)/ry)**2;if(rr<1){const off=(yy*w+xx)*4;pixels[off]=2;pixels[off+1]=6;pixels[off+2]=10;pixels[off+3]=Math.round(115*(1-rr)**2);}}
-  machineModel=machine(pos);offset=machineModel.bedZ;for(const [a,b,c,col] of machineModel.faces)triangle(a,b,c,col);for(const [a,b,col,r] of machineModel.lines)segment(a,b,col,r);}
+  machineModel=machine(pos);offset=machineModel.bedZ;for(const [a,b,c] of machineModel.faces)shadowTriangle(a,b,c);for(const [a,b,c,col,ns] of machineModel.faces)raster(a,b,c,col,ns);const decalsAvailable=Boolean(decalTexture('brand'));for(const [a,b,col,r,group,decal] of machineModel.lines)if(!decal||!decalsAvailable)segment(a,b,col,r);
+ if(decalsAvailable)for(const d of machineModel.decals){const tex=decalTexture(d.kind);if(!tex)continue;const p=d.points,uv=[[0,0],[1,0],[1,1],[0,1]];raster(p[0],p[1],p[2],C.white,null,tex,[uv[0],uv[1],uv[2]]);raster(p[0],p[2],p[3],C.white,null,tex,[uv[0],uv[2],uv[3]]);}
+ }
  else if(result){const z=result.min[2]-.5,ext=Math.max(1,...result.max.map((x,i)=>x-result.min[i])),step=ext/10;for(let i=-1;i<=11;i++){const x=result.min[0]+i*step,y=result.min[1]+i*step;segment([x,result.min[1]-step,z],[x,result.min[1]+11*step,z],[65,82,92],.02);segment([result.min[0]-step,y,z],[result.min[0]+11*step,y,z],[65,82,92],.02);}}
  let deposited=0;
  if(result&&pos){const data=result.data,S=14;let lastLayer=-1,lastZ=0,layerH=.2;for(let i=0;i<=pos.index&&i<result.count;i++){const o=i*S;if(!data[o+7])continue;const f=i===pos.index?pos.f:1;if(f<=0)continue;const x=data[o],y=data[o+1],z=data[o+2],x1=x+(data[o+3]-x)*f,y1=y+(data[o+4]-y)*f,z1=z+(data[o+5]-z)*f;const layer=data[o+8],height=data[o+5]-lastZ;if(layer!==lastLayer){if(height>=.06&&height<=.9)layerH=height;lastLayer=layer;lastZ=data[o+5];}
