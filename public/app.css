@@ -143,3 +143,24 @@ html.sim-fullscreen-open,body.sim-fullscreen-open{overflow:hidden;overscroll-beh
 /* Tall touch displays: edge-to-edge studio, controls accessible at any time. */
 .sim-full-header>div:first-child{min-width:0}.sim-full-header h2{white-space:nowrap}.sim-full-dialog.clean-view .sim-virtual-label{pointer-events:none}
 @media(max-width:350px){.sim-full-dialog.clean-view .sim-full-header h2{font-size:13px}.sim-full-dialog.clean-view .sim-full-header span{font-size:8px}}
+
+/* Approved photorealistic concept: a static example, separate from G-code. */
+.sim-photo{display:none;width:100%;height:auto;object-fit:contain;object-position:center;background:#101b2a}
+.sim-visual.photo-view .sim-photo{display:block}
+.sim-visual.photo-view .sim-stage{background:#101b2a}
+.sim-visual.photo-view .sim-stage canvas,.sim-visual.photo-view .sim-camera,.sim-visual.photo-view .sim-state{display:none!important}
+.sim-photo-toggle{position:absolute;z-index:2;right:8px;bottom:8px;min-height:44px;min-width:92px;padding:8px 12px;border:1px solid #6baccb;border-radius:10px;background:#102c40ee;color:#effbff;font-size:12px;font-weight:750;box-shadow:0 3px 12px #0005}
+.sim-photo-toggle[hidden]{display:none!important}
+.sim-stage .sim-virtual-label{max-width:calc(100% - 115px);line-height:1.35;letter-spacing:.5px}
+.sim-full-host .sim-photo{width:100%;height:100%;max-width:none;max-height:none;object-fit:contain}
+.sim-full-host .sim-photo-toggle{right:max(10px,env(safe-area-inset-right));bottom:max(28px,calc(env(safe-area-inset-bottom) + 10px))}
+.sim-full-dialog.clean-view .sim-photo-toggle{bottom:max(10px,env(safe-area-inset-bottom))}
+.sim-full-host .sim-view-help{bottom:0;right:10px}
+.sim-full-dialog.show-camera .sim-photo-toggle{display:none}
+@media(max-width:600px){
+ .printer-main{grid-template-columns:1fr;padding:9px;gap:12px}
+ .sim-visual.photo-view .sim-stage{border-radius:8px}
+ .sim-visual.photo-view .sim-photo{max-height:75vh}
+ .sim-full-host .sim-visual.photo-view .sim-photo{max-height:none}
+ .sim-visual.photo-view .sim-view-help{font-size:10px}
+}

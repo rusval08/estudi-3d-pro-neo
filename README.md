@@ -93,3 +93,7 @@ El botó «Pantalla completa · màquina 3D» obre el mateix simulador en una fi
 ## v4.4.0 · Màquina realista a pantalla completa
 
 Reconstrucció 3D local de la K2 SE a partir de les proporcions de referència oficials (https://wiki.creality.com/en/k2-se): estructura metàl·lica amb cantells bisellats, guies, cargols, ventiladors, pantalla il·lustrativa, plataforma i capçal mòbils. No és un CAD de fàbrica, una càmera en directe ni una connexió amb la màquina física. Quan s'obre la vista immersiva, el mode net ajusta automàticament la màquina al màxim espai disponible; «Mostrar controls» recupera la reproducció, càmera i telemetria del G-code. El dibuix es calcula localment amb més resolució en pausa i un pressupost de píxels menor durant la reproducció. No es canvien fitxers, biblioteca o G-code.
+
+## v4.5.0 · Maqueta fotorealista
+
+La maqueta visual aprovada per l'usuari es mostra per defecte al tauler i a pantalla completa. El WebP està inclòs a la memòria offline; és una imatge generada (no és una fotografia de la unitat de l'usuari), amb una peça d'exemple. «Girar en 3D» activa el model interactiu i els moviments del G-code. Carregar G-code, reproduir, navegar per capes o veure la peça acabada activa automàticament el simulador geomètric. Tornar a «Vista realista» pausa el treball virtual però conserva el G-code i les dades, i no representa l'estat de la màquina física. En cas d'error de càrrega de la imatge es manté disponible el visor 3D. En mòbil, la vista de la màquina va a amplada completa.
