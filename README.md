@@ -85,3 +85,7 @@ S'han tret els filtres `accept` dels selectors G-code, STL i còpies de projecte
 141 eines cercables en sis grups (23 formes, 33 detalls, 29 operacions d’edició, 23 patrons, 8 eines de treball i 25 plantilles editables). Les plantilles són punts de partida, no peces verificades mecànicament. Es desen com a projectes nous, mantenint la biblioteca anterior. El visor i el laminador utilitzen la mateixa malla.
 
 Els fitxers ZIP compatibles (STL, G-code i còpies PrintLab JSON) s’obren localment, amb selecció de fitxer, límits de mida i CRC. No es converteix la geometria 3MF nativa. El G-code llegit correctament es conserva a IndexedDB amb el fitxer original, cerca, arxiu i descàrrega (40 fitxers o 80 MB, sense eliminació automàtica). Reobrir només inicia el simulador virtual. Les dades locals necessiten còpia externa per protegir-se de la pèrdua o neteja del navegador.
+
+## 4.3.2 · Pantalla completa de la impressora virtual
+
+El botó «Pantalla completa · màquina 3D» obre el mateix simulador en una finestra modal que ocupa tota l’àrea visible de l’app. El llenç s’adapta a la relació d’aspecte real, en vertical i horitzontal, amb un límit de memòria de renderització. Controls de reproducció, avanç, estimació de temps i capes sincronitzats amb la pantalla normal, i paleta de càmera plegable. La simulació, la peça i la càmera es conserven quan es torna a l’inici. És una vista virtual, no una connexió amb la màquina física.

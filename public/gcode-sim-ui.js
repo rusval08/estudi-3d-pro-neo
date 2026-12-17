@@ -4,18 +4,18 @@ const $=id=>document.getElementById(id),{FIELD:F,STRIDE:S,BED,positionAt,parse}=
 const canvas=$('simCanvas'),ctx=canvas.getContext('2d'),controls=['simPlay','simReset','simSpeed','simSeek','simView','simFinish'];
 let result=null,elapsed=0,playing=false,worker=null,loadId=0,last=0,frame=0,filename='',demoMode=false,loadedFile=null;
 const view={az:-1.06,el:.34,zoom:1,panX:0,panY:0,part:false},colors={cyan:[67,195,220],white:[220,223,227],graphite:[99,108,119],orange:[227,137,68],green:[94,186,133]};
-let studio=null,busy=false,pending=null,epoch=0,serial=0,color=colors.cyan,pan=false;const pointers=new Map();
+let studio=null,busy=false,pending=null,epoch=0,serial=0,color=colors.cyan,pan=false,immersive=false,previousScroll=0,fullPlaceholder=null,fullFallback=false;const pointers=new Map();
 function makeStudio(){try{const w=new Worker(new URL('sim-studio-worker.js',document.baseURI));w.onmessage=({data})=>{busy=false;if(data.epoch===epoch){if(data.pixels){const size=lastSize;ctx.putImageData(new ImageData(data.pixels,size[0],size[1]),0,0);}else if(data.error)$('simViewStatus').textContent=data.error;}if(pending){const p=pending;pending=null;renderFrame(p);}};w.onerror=()=>{w.terminate();studio=null;busy=false;const p=pending;pending=null;if(p)renderFrame(p);};studio=w;}catch{studio=null;}}
 let lastSize=[canvas.width,canvas.height];makeStudio();
 function resetPaths(){/* Geometry and its rendered frames are derived from the source G-code. */}
 function setStudioData(){epoch++;pending=null;if(studio)studio.postMessage({type:'data',result:result?{data:result.data,count:result.count,min:result.min,max:result.max}:null});}
 function resetCamera(part=view.part){Object.assign(view,{az:-1.06,el:.34,zoom:1,panX:0,panY:0,part});$('simOrientation').value='perspective';}
 function renderFrame(p){const w=p.width,h=p.height;if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}lastSize=[w,h];if(studio){busy=true;studio.postMessage(p);}else{try{const r=PrintLabStudio.render(result,p.pos,p.view,w,h,p.color);ctx.putImageData(new ImageData(r.pixels,w,h),0,0);}catch(e){$('simViewStatus').textContent=e.message;}}}
-function scene(pos){if(!canvas.clientWidth)return;const wide=$('printerDashboard').classList.contains('sim-expanded'),w=Math.max(300,Math.min(wide?850:680,Math.round(canvas.clientWidth* Math.min(devicePixelRatio||1,1.5)))),h=Math.round(w*(wide?.83:1.04));const req={type:'render',id:++serial,epoch,pos,view:{...view},width:w,height:h,color};if(studio&&busy){pending=req;return;}renderFrame(req);}
+function scene(pos){if(!canvas.clientWidth)return;let w,h;if(immersive){const cw=canvas.clientWidth,ch=canvas.clientHeight;if(!cw||!ch)return;const dpr=Math.min(devicePixelRatio||1,1.5,1200/Math.max(cw,ch),Math.sqrt(850000/(cw*ch)));w=Math.max(1,Math.round(cw*dpr));h=Math.max(1,Math.round(ch*dpr));}else{w=Math.max(300,Math.min(680,Math.round(canvas.clientWidth*Math.min(devicePixelRatio||1,1.5))));h=Math.round(w*1.04);}const req={type:'render',id:++serial,epoch,pos,view:{...view},width:w,height:h,color};if(studio&&busy){pending=req;return;}renderFrame(req);}
 function redraw(){scene(result?positionAt(result,elapsed):null);}
 function time(v){if(!Number.isFinite(v))return '—';v=Math.max(0,Math.round(v));const h=Math.floor(v/3600),m=Math.floor(v%3600/60),s=v%60;return h?h+' h '+String(m).padStart(2,'0')+' min':m+' min '+String(s).padStart(2,'0')+' s';}
 function num(v,dec=0,suffix=''){return Number.isFinite(v)?v.toLocaleString('ca-ES',{maximumFractionDigits:dec})+suffix:'—';}
-function metrics(pos){const running=Boolean(result),pct=running?Math.min(100,elapsed/result.seconds*100):0;$('simProgress').value=pct;$('simPercent').textContent=running?num(pct,1,'%'):'—';$('simElapsed').textContent=running?time(elapsed):'—';$('simRemaining').textContent=running?time(result.seconds-elapsed):'—';$('simTotal').textContent=running?time(result.seconds):'—';$('simLayer').textContent=running?`${pos.layer} / ${result.layers}`:'—';$('simNozzle').textContent=pos?num(pos.nozzle,0,' °C'):'—';$('simBed').textContent=pos?num(pos.bed,0,' °C'):'—';$('simMaterial').textContent=result?.material||'No indicat';$('simFilament').textContent=pos?`${num(pos.filament/1000,2,' m')} / ${num(result.filament/1000,2,' m')}`:'—';$('simXYZ').textContent=pos?`${num(pos.x,1)} · ${num(pos.y,1)} · ${num(pos.z,2)} mm`:'—';$('simSpeedRead').textContent=pos?num(pos.speed,0,' mm/s'):'—';$('simFan').textContent=pos?num(pos.fan,0,'%'):'—';$('simSeek').value=running?elapsed/result.seconds*1000:0;$('simState').textContent=!running?'Sense G-code':elapsed>=result.seconds?'Simulació acabada':playing?'Simulant':'Pausa';$('simPlay').textContent=!running?'Iniciar simulació':playing?'Pausa':elapsed>=result?.seconds?'Repetir':'Reproduir';}
+function metrics(pos){const running=Boolean(result),pct=running?Math.min(100,elapsed/result.seconds*100):0;$('simProgress').value=pct;$('simPercent').textContent=running?num(pct,1,'%'):'—';$('simElapsed').textContent=running?time(elapsed):'—';$('simRemaining').textContent=running?time(result.seconds-elapsed):'—';$('simTotal').textContent=running?time(result.seconds):'—';$('simLayer').textContent=running?`${pos.layer} / ${result.layers}`:'—';$('simNozzle').textContent=pos?num(pos.nozzle,0,' °C'):'—';$('simBed').textContent=pos?num(pos.bed,0,' °C'):'—';$('simMaterial').textContent=result?.material||'No indicat';$('simFilament').textContent=pos?`${num(pos.filament/1000,2,' m')} / ${num(result.filament/1000,2,' m')}`:'—';$('simXYZ').textContent=pos?`${num(pos.x,1)} · ${num(pos.y,1)} · ${num(pos.z,2)} mm`:'—';$('simSpeedRead').textContent=pos?num(pos.speed,0,' mm/s'):'—';$('simFan').textContent=pos?num(pos.fan,0,'%'):'—';$('simSeek').value=running?elapsed/result.seconds*1000:0;$('simState').textContent=!running?'Sense G-code':elapsed>=result.seconds?'Simulació acabada':playing?'Simulant':'Pausa';$('simPlay').textContent=!running?'Iniciar simulació':playing?'Pausa':elapsed>=result?.seconds?'Repetir':'Reproduir';$('simFullPercent').textContent=$('simPercent').textContent;$('simFullRemaining').textContent=$('simRemaining').textContent;$('simFullLayer').textContent=$('simLayer').textContent;$('simFullSeek').value=$('simSeek').value;$('simFullPlay').textContent=!running?'Iniciar':$('simPlay').textContent;$('simFullPlay').disabled=!running;$('simFullFinish').disabled=!running;$('simFullSeek').disabled=!running;$('simFullSpeed').disabled=!running;$('simFullSpeed').value=$('simSpeed').value;$('simFullDemo').hidden=running;$('simFullDialog').classList.toggle('has-job',running);}
 function paint(){const pos=result?positionAt(result,elapsed):null;scene(pos);metrics(pos);}
 function tick(now){frame=0;if(!result)return;if(playing){if(last)elapsed=Math.min(result.seconds,elapsed+Math.min(.2,(now-last)/1000)*Number($('simSpeed').value));last=now;if(elapsed>=result.seconds)playing=false;}paint();if(playing&&!frame)frame=requestAnimationFrame(tick);}
 function schedule(){if(frame)cancelAnimationFrame(frame);frame=requestAnimationFrame(tick);}
@@ -35,7 +35,39 @@ const zoomBy=f=>{view.zoom=Math.max(.35,Math.min(8,view.zoom*f));redraw();};
 $('simZoomIn').addEventListener('click',()=>zoomBy(1.3));$('simZoomOut').addEventListener('click',()=>zoomBy(1/1.3));$('simCenter').addEventListener('click',()=>{resetCamera();redraw();});
 $('simRotateLeft').addEventListener('click',()=>{view.az-=Math.PI/6;redraw();});$('simRotateRight').addEventListener('click',()=>{view.az+=Math.PI/6;redraw();});
 $('simPan').addEventListener('click',()=>{pan=!pan;$('simPan').setAttribute('aria-pressed',String(pan));$('simPan').textContent=pan?'Girar':'Desplaçar';});
-$('simFull').addEventListener('click',()=>{const p=$('printerDashboard'),on=p.classList.toggle('sim-expanded');$('simFull').textContent=on?'Vista normal':'Ampliar visor';$('simFull').setAttribute('aria-pressed',String(on));redraw();$('simVisual').scrollIntoView({block:'start',behavior:'smooth'});});
+// Immersive mode uses the SAME canvas, parser, playback and camera state.
+// Native modal top layer works on modern iOS; legacy Safari has a fixed overlay fallback.
+function cameraTools(show){$('simFullDialog').classList.toggle('show-camera',show);$('simFullCameras').setAttribute('aria-expanded',String(show));$('simFullCameras').textContent=show?'Amagar càmera':'Càmera';}
+function cleanView(on){$('simFullDialog').classList.toggle('clean-view',on);$('simFullClean').setAttribute('aria-pressed',String(on));$('simFullClean').textContent=on?'Mostrar controls':'Només màquina';if(on)cameraTools(false);requestAnimationFrame(redraw);}
+function openFull(){
+ if(immersive)return;
+ const dialog=$('simFullDialog'),visual=$('simVisual');
+ previousScroll=window.scrollY;fullPlaceholder=document.createComment('simVisual home');visual.before(fullPlaceholder);$('simFullHost').append(visual);
+ immersive=true;cameraTools(false);cleanView(false);document.documentElement.classList.add('sim-fullscreen-open');document.body.classList.add('sim-fullscreen-open');$('simFull').setAttribute('aria-expanded','true');
+ fullFallback=false;try{dialog.showModal();}catch{fullFallback=true;dialog.setAttribute('open','');dialog.setAttribute('aria-modal','true');document.querySelector('main').inert=true;}
+ $('simExitFull').focus({preventScroll:true});paint();requestAnimationFrame(redraw);
+}
+function closeFull(){
+ if(!immersive)return;
+ immersive=false;const dialog=$('simFullDialog'),visual=$('simVisual');
+ cameraTools(false);cleanView(false);if(fullPlaceholder){fullPlaceholder.replaceWith(visual);fullPlaceholder=null;}
+ if(fullFallback){dialog.removeAttribute('open');dialog.removeAttribute('aria-modal');document.querySelector('main').inert=false;fullFallback=false;}
+ else if(dialog.open)dialog.close();
+ document.documentElement.classList.remove('sim-fullscreen-open');document.body.classList.remove('sim-fullscreen-open');$('simFull').setAttribute('aria-expanded','false');
+ window.scrollTo(0,previousScroll);if($('simFull').getClientRects().length)$('simFull').focus({preventScroll:true});requestAnimationFrame(redraw);
+}
+$('simFullClean').addEventListener('click',()=>cleanView(!$('simFullDialog').classList.contains('clean-view')));
+$('simFull').addEventListener('click',openFull);$('simExitFull').addEventListener('click',closeFull);
+$('simFullDialog').addEventListener('cancel',e=>{e.preventDefault();closeFull();});
+$('simFullDialog').addEventListener('close',()=>{if(!$('simFullDialog').open)closeFull();});
+document.addEventListener('keydown',e=>{if(immersive&&e.key==='Escape'){e.preventDefault();closeFull();}});
+$('simFullCameras').addEventListener('click',()=>cameraTools(!$('simFullDialog').classList.contains('show-camera')));
+$('simFullDemo').addEventListener('click',()=>{$('simDemo').click();});
+$('simFullPlay').addEventListener('click',()=>{$('simPlay').click();});
+$('simFullFinish').addEventListener('click',()=>{$('simFinish').click();});
+$('simFullSeek').addEventListener('input',()=>{$('simSeek').value=$('simFullSeek').value;$('simSeek').dispatchEvent(new Event('input'));});
+$('simFullSpeed').addEventListener('change',()=>{$('simSpeed').value=$('simFullSpeed').value;});
+window.PrintLabSimView={exit:closeFull,open:openFull};
 $('simColor').addEventListener('change',()=>{color=colors[$('simColor').value]||colors.cyan;redraw();});
 function gesture(){const a=[...pointers.values()];if(a.length===1)return{x:a[0].x,y:a[0].y,d:0};if(a.length>1)return{x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2,d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)};return null;}
 canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});});
@@ -44,7 +76,7 @@ for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.add
 canvas.addEventListener('wheel',e=>{e.preventDefault();zoomBy(Math.exp(-e.deltaY*.0015));},{passive:false});
 canvas.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','-'].includes(e.key)){e.preventDefault();if(e.key==='+')zoomBy(1.3);else if(e.key==='-')zoomBy(1/1.3);else{if(e.key==='ArrowLeft')view.az-=.2;else if(e.key==='ArrowRight')view.az+=.2;else view.el=Math.max(-1.553,Math.min(1.553,view.el+(e.key==='ArrowUp'?.2:-.2)));redraw();}}});
 $('simExportGcode').addEventListener('click',()=>{if(!loadedFile||!result||demoMode)return;const a=document.createElement('a'),u=URL.createObjectURL(loadedFile);a.href=u;a.download=loadedFile.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);});
-if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>redraw()).observe($('simVisual'));
+if(typeof ResizeObserver!=='undefined'){const resize=new ResizeObserver(()=>redraw());resize.observe($('simVisual'));resize.observe(canvas.parentElement);}window.addEventListener('resize',redraw);
 // Stop advancing while the app is backgrounded; resume only on user action.
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing){pause();paint();}});scene(null);metrics(null);
 })();

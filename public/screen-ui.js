@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id),screens=['home','design','pieces','print','more'],defaults={home:'printerDashboard',design:'cadEditor',pieces:'pieceLibrary',print:'slicePanel',more:'modelTitle'};let current='home';
 const panelNodes=[...document.querySelectorAll('[data-screen]')],nav=[...document.querySelectorAll('#appNavigation [data-nav]')];
 const sectionFor=id=>$(id)?.closest('[data-screen]')?.dataset.screen;
-function open(screen,anchor=null,{historyMode='push',scroll=true}={}){if(!screens.includes(screen))return;window.PrintLabView?.exit();current=screen;
+function open(screen,anchor=null,{historyMode='push',scroll=true}={}){if(!screens.includes(screen))return;window.PrintLabView?.exit();window.PrintLabSimView?.exit();current=screen;
  for(const node of panelNodes)node.classList.toggle('screen-active',node.dataset.screen===screen);for(const b of nav){if(b.dataset.nav===screen)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}
  document.body.dataset.activeScreen=screen;document.body.classList.add('app-routed');
  const hash=anchor||screen;if(historyMode!=='none'&&location.hash!=='#'+hash){const href=location.pathname+location.search+'#'+hash;window.history[historyMode==='replace'?'replaceState':'pushState'](null,'',href);}
@@ -15,4 +15,5 @@ window.PrintLabScreens={open,current:()=>current};
 // Workflow order: preparation, then checks; the remaining modules stay reachable.
 const check=$('gcodeTitle').closest('section');$('slicePanel').insertAdjacentElement('afterend',check);$('costPanel').insertAdjacentElement('afterend',$('originalTitle').closest('section'));
 fromURL();
+if(current==='home'&&new URLSearchParams(location.search).get('full')==='1')window.PrintLabSimView?.open();
 })();
