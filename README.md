@@ -97,3 +97,7 @@ Reconstrucció 3D local de la K2 SE a partir de les proporcions de referència o
 ## v4.5.0 · Maqueta fotorealista
 
 La maqueta visual aprovada per l'usuari es mostra per defecte al tauler i a pantalla completa. El WebP està inclòs a la memòria offline; és una imatge generada (no és una fotografia de la unitat de l'usuari), amb una peça d'exemple. «Girar en 3D» activa el model interactiu i els moviments del G-code. Carregar G-code, reproduir, navegar per capes o veure la peça acabada activa automàticament el simulador geomètric. Tornar a «Vista realista» pausa el treball virtual però conserva el G-code i les dades, i no representa l'estat de la màquina física. En cas d'error de càrrega de la imatge es manté disponible el visor 3D. En mòbil, la vista de la màquina va a amplada completa.
+
+## v4.6.0 · Estudi 3D de materials realistes
+
+El model interactiu torna a ser la vista principal. WebGL 2 local amb geometria bisellada/arrodonida, materials diferenciats (metall, acer, vidre, plàstic i textura de plataforma), llums d'estudi, ombres de profunditat i rètols de textura. Els grups de la plataforma, eix Y, capçal i tub flexible es mouen independentment a partir del G-code. El dibuix del filament és instanciat i manté el moviment parcial més recent; amb molts segments canvia a línies per limitar recursos. Si WebGL 2 no està disponible es manté el motor local per software i la maqueta de referència. No és un CAD oficial ni una reconstrucció fotogramètrica de la unitat física.

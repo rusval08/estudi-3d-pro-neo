@@ -164,3 +164,8 @@ html.sim-fullscreen-open,body.sim-fullscreen-open{overflow:hidden;overscroll-beh
  .sim-full-host .sim-visual.photo-view .sim-photo{max-height:none}
  .sim-visual.photo-view .sim-view-help{font-size:10px}
 }
+
+/* The interactive model is the default now; the approved still is only a comparison. */
+.sim-full-host .sim-stage{background:radial-gradient(ellipse at 50% 65%,#253241 0%,#141f2e 54%,#0b1420 100%)}
+.sim-photo-toggle{background:#102332e8;border-color:#41647c}
+.sim-full-dialog.clean-view .sim-virtual-label{max-width:65%;font-size:10px}
