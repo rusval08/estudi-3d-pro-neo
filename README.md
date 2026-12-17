@@ -105,3 +105,7 @@ El model interactiu torna a ser la vista principal. WebGL 2 local amb geometria 
 ## v4.6.1 · Materials i ombres també sense GPU
 
 El motor local per software dibuixa els bisells amb normals interpolades, reflexos per material, textura d'epoxi i un mapa d'ombres filtrat. Quan OffscreenCanvas està disponible dibuixa també les etiquetes tipogràfiques. S'han ajustat les proporcions del capçal i la separació de la plataforma, i es redueix la resolució durant la reproducció per limitar el cost al mòbil.
+
+## v4.7.0 · Peça amb volum i suports transparents
+
+El simulador reconeix les etiquetes de tipus del laminador (TYPE, FEATURE i LINE_TYPE) i representa els suports, interfícies, brim, faldilla, raft i purga en una capa auxiliar. Per defecte aquesta capa té una opacitat del 22%, sense acumular opacitat amb els segments superposats. El selector permet fer-la transparent, ocultar-la o mostrar-la sòlida. «Veure peça acabada» l'oculta i centra la vista en la peça. El filament conserva color, llum i ombra fins i tot en treballs grans, amb bandes GPU il·luminades i una alternativa local per software. Si el G-code no etiqueta les trajectòries, no s'intenta endevinar quines són suports. Aquests canvis són només visuals: no alteren ni eliminen cap ordre del G-code, ni comuniquen amb la impressora física.

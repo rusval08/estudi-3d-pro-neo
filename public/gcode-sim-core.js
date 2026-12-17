@@ -1,6 +1,12 @@
 /* Offline toolpath preview; never emits or executes printer commands. */
 (function(root){'use strict';
 const STRIDE=14, MAX_SEGMENTS=600000, BED=[220,215,245];
+// Roles affect visualisation only. Unknown/untagged extrusion stays part-coloured.
+const ROLE={PART:0,AUXILIARY:1};
+function featureRole(value){
+  const name=String(value).trim().toLowerCase().replace(/[_-]+/g," ").replace(/\s+/g," ");
+  return /^(?:support(?:\b|material)|brim\b|skirt\b|raft\b|prime(?:\s+tower|\s+line)?\b|purge\b|wipe\s+tower\b|ooze\s+shield\b|draft\s+shield\b)/.test(name)?ROLE.AUXILIARY:ROLE.PART;
+}
 const FIELD={x0:0,y0:1,z0:2,x1:3,y1:4,z1:5,end:6,deposit:7,layer:8,nozzle:9,bed:10,filament:11,speed:12,fan:13};
 function estimateComment(comment){
   const simple=comment.match(/^\s*TIME\s*:\s*(\d+(?:\.\d+)?)\s*$/i);if(simple)return Number(simple[1]);
@@ -10,15 +16,15 @@ function estimateComment(comment){
 function parse(source){
   if(typeof source!=='string'||!source.trim()||source.includes('\0'))throw Error('El fitxer no és G-code de text.');
   let x=0,y=0,z=0,e=0,ox=0,oy=0,oz=0,absolute=true,extrusionMode=null,unit=1,feed=0,nozzle=NaN,bed=NaN,fan=NaN,plane=17,seconds=0,filament=0,debt=0,layer=0,lastLayerZ=null,total=0,deposits=0,estimated=null,material=null,waits=0,unbounded=0;
-  const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity],unsupported=new Set(),blocks=[];let buf=null;
+  const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity],partMin=[Infinity,Infinity,Infinity],partMax=[-Infinity,-Infinity,-Infinity],unsupported=new Set(),blocks=[],roles=new Uint8Array(MAX_SEGMENTS);let buf=null,role=ROLE.PART,auxiliaryCount=0,partCount=0,featureTags=0;
   function put(a,b,dt,extrusion,velocity){
     if(total>=MAX_SEGMENTS)throw Error('Massa trajectòries per al mòbil (màxim '+MAX_SEGMENTS.toLocaleString('ca-ES')+'). Divideix el G-code en un projecte més petit.');
     if(!Number.isFinite(dt)||dt<0||dt>86400)throw Error('Durada de moviment no vàlida.');
     const landed=extrusion>1e-8&&Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])>1e-7;
-    if(landed){if(lastLayerZ===null||Math.abs(b[2]-lastLayerZ)>.015){layer++;lastLayerZ=b[2];}deposits++;for(let k=0;k<3;k++){min[k]=Math.min(min[k],a[k],b[k]);max[k]=Math.max(max[k],a[k],b[k]);}if(a.some((v,i)=>v<-.05||v>BED[i]+.05)||b.some((v,i)=>v<-.05||v>BED[i]+.05))unbounded++;}
+    if(landed){if(lastLayerZ===null||Math.abs(b[2]-lastLayerZ)>.015){layer++;lastLayerZ=b[2];}deposits++;if(role===ROLE.AUXILIARY)auxiliaryCount++;else partCount++;for(let k=0;k<3;k++){min[k]=Math.min(min[k],a[k],b[k]);max[k]=Math.max(max[k],a[k],b[k]);if(role===ROLE.PART){partMin[k]=Math.min(partMin[k],a[k],b[k]);partMax[k]=Math.max(partMax[k],a[k],b[k]);}}if(a.some((v,i)=>v<-.05||v>BED[i]+.05)||b.some((v,i)=>v<-.05||v>BED[i]+.05))unbounded++;}
     seconds+=dt;filament+=extrusion;
     const offset=total%32768;if(offset===0){buf=new Float32Array(32768*STRIDE);blocks.push(buf);}
-    buf.set([...a,...b,seconds,landed?1:0,layer,nozzle,bed,filament,velocity,fan],offset*STRIDE);total++;
+    buf.set([...a,...b,seconds,landed?1:0,layer,nozzle,bed,filament,velocity,fan],offset*STRIDE);roles[total]=landed?role:ROLE.PART;total++;
   }
   function arcPoints(start,end,p,clockwise){
     if(plane!==17)return null;const [ax,ay]=start,[bx,by]=end;let cx,cy;
@@ -32,7 +38,7 @@ function parse(source){
   }
   let lineNo=0;
   for(const raw of source.split(/\r\n|\n|\r/)){
-    lineNo++;const semi=raw.indexOf(';');if(semi>=0){const comment=raw.slice(semi+1);const t=estimateComment(comment);if(t!==null&&t>0&&t<1e8)estimated=t;const mat=comment.match(/^\s*(?:filament_type|filament type|material)\s*[:=]\s*([\w+ -]{2,30})\s*$/i);if(mat&&!material)material=mat[1].trim();}
+    lineNo++;const semi=raw.indexOf(';');if(semi>=0){const comment=raw.slice(semi+1);const tag=comment.match(/^\s*(?:TYPE|FEATURE|LINE_TYPE)\s*:\s*(.+?)\s*$/i);if(tag){role=partCount===0&&tag[1].trim().toLowerCase()==='custom'?ROLE.AUXILIARY:featureRole(tag[1]);featureTags++;}const t=estimateComment(comment);if(t!==null&&t>0&&t<1e8)estimated=t;const mat=comment.match(/^\s*(?:filament_type|filament type|material)\s*[:=]\s*([\w+ -]{2,30})\s*$/i);if(mat&&!material)material=mat[1].trim();}
     const l=(semi<0?raw:raw.slice(0,semi)).replace(/\([^()]*\)/g,'').trim().toUpperCase().replace(/^N\d+\s*/,'').replace(/\*\d+\s*$/,'').trim();if(!l)continue;
     const m=l.match(/^([GMT])\s*(\d+)(?![\d.])/);if(!m){unsupported.add(l.match(/^[A-Z_][A-Z_0-9]*/)?.[0]||'format');continue;}
     const c=m[1]+Number(m[2]),rest=l.slice(m[0].length),p={};for(const token of rest.matchAll(/([A-Z])\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+))/g))p[token[1]]=Number(token[2]);
@@ -64,8 +70,8 @@ function parse(source){
   const data=new Float32Array(total*STRIDE);let at=0;for(const block of blocks){const count=Math.min(block.length,data.length-at);data.set(block.subarray(0,count),at);at+=count;}
   const duration=estimated||seconds,scale=duration/seconds;
   for(let i=0;i<total;i++)data[i*STRIDE+FIELD.end]*=scale;
-  return {data,count:total,seconds:duration,motionSeconds:seconds,final:{nozzle,bed,fan},timeSource:estimated?'laminador':'moviments',layers:layer,filament,material,unsupported:[...unsupported].slice(0,20),waits,outside:unbounded,min,max};
+  return {data,roles:roles.slice(0,total),auxiliaryCount,partCount,featureTags,partMin:partCount?partMin:min,partMax:partCount?partMax:max,count:total,seconds:duration,motionSeconds:seconds,final:{nozzle,bed,fan},timeSource:estimated?'laminador':'moviments',layers:layer,filament,material,unsupported:[...unsupported].slice(0,20),waits,outside:unbounded,min,max};
 }
 function positionAt(result,t){const {data,count}=result;let left=0,right=count-1;while(left<right){const mid=(left+right)>>1;if(data[mid*STRIDE+FIELD.end]<t)left=mid+1;else right=mid;}const i=left,o=i*STRIDE,start=i?data[(i-1)*STRIDE+FIELD.end]:0,end=data[o+FIELD.end],f=end>start?Math.max(0,Math.min(1,(t-start)/(end-start))):1;return{index:i,f,x:data[o]+(data[o+3]-data[o])*f,y:data[o+1]+(data[o+4]-data[o+1])*f,z:data[o+2]+(data[o+5]-data[o+2])*f,layer:t>0?data[o+8]:0,nozzle:t>=result.seconds?result.final.nozzle:data[o+9],bed:t>=result.seconds?result.final.bed:data[o+10],filament:(i?data[o-STRIDE+11]:0)+(data[o+11]-(i?data[o-STRIDE+11]:0))*f,speed:data[o+12],fan:t>=result.seconds?result.final.fan:data[o+13]};}
-const api={parse,positionAt,FIELD,STRIDE,BED,estimateComment};if(typeof module==='object'&&module.exports)module.exports=api;else root.PrintLabSim=api;
+const api={parse,positionAt,FIELD,STRIDE,BED,ROLE,featureRole,estimateComment};if(typeof module==='object'&&module.exports)module.exports=api;else root.PrintLabSim=api;
 })(typeof self!=='undefined'?self:globalThis);

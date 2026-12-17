@@ -12,7 +12,7 @@ const corners=(lo,hi)=>{const a=[];for(const x of [lo[0],hi[0]])for(const y of [
 // Keeping the view independent of the current head/bed position avoids zoom jumps.
 const FIT_POINTS=[...corners([-64,-65,-82],[284,277,380]),...corners([150,-91,-58],[267,-38,18]),...corners([-3,-3,333],[223,244,424])];
 function camera(view,w,h,result){
- const part=!!view.part,points=part&&result?corners(result.min,result.max):FIT_POINTS,target=part&&result?result.min.map((x,i)=>(x+result.max[i])/2):[110,107.5,145];
+ const part=!!view.part,lo=result?.partMin||result?.min,hi=result?.partMax||result?.max,points=part&&result?corners(lo,hi):FIT_POINTS,target=part&&result?lo.map((x,i)=>(x+hi[i])/2):[110,107.5,145];
  const az=view.az||0,el=clamp(view.el??.24,-1.553,1.553),sa=Math.sin(az),ca=Math.cos(az),se=Math.sin(el),ce=Math.cos(el),right=[-sa,ca,0],up=[-se*ca,-se*sa,ce],toward=[ce*ca,ce*sa,se];
  const raw=p=>{const [x,y,z]=p.map((v,i)=>v-target[i]);return[right[0]*x+right[1]*y,-(up[0]*x+up[1]*y+up[2]*z),-toward[0]*x-toward[1]*y-toward[2]*z];};
  const projected=points.map(raw),xs=projected.map(p=>p[0]),ys=projected.map(p=>p[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
@@ -163,10 +163,13 @@ function decalTexture(name){
  }catch{return null;}
 }
 function render(result,pos,view,w,h,filament=[67,195,220]){
- const pixels=new Uint8ClampedArray(w*h*4),depth=new Float32Array(w*h);depth.fill(Infinity);const cam=camera(view,w,h,result),P=cam.project,scale=cam.scale;
+ const pixels=new Uint8ClampedArray(w*h*4),depth=new Float32Array(w*h),ghostMask=new Uint8Array(w*h);depth.fill(Infinity);const cam=camera(view,w,h,result),P=cam.project,scale=cam.scale;
  const shade=(color,l)=>color.map(v=>clamp(Math.round(v*l),0,255));
- function dot(ix,iy,z,color){if(ix<0||ix>=w||iy<0||iy>=h)return;const k=iy*w+ix;if(z>=depth[k])return;depth[k]=z;const o=k*4;pixels[o]=color[0];pixels[o+1]=color[1];pixels[o+2]=color[2];pixels[o+3]=255;}
- const shadowSize=512,lightCam=camera({az:-2.23,el:.92,zoom:.96},shadowSize,shadowSize,null),L=lightCam.project,shadowMap=new Float32Array(shadowSize*shadowSize);shadowMap.fill(Infinity);
+ function dot(ix,iy,z,color,ghost=false){if(ix<0||ix>=w||iy<0||iy>=h)return;const k=iy*w+ix;if(z>=depth[k])return;const o=k*4;
+  if(ghost){if(ghostMask[k])return;ghostMask[k]=1;const a=.22,old=pixels[o+3]/255,out=a+old*(1-a);for(let j=0;j<3;j++)pixels[o+j]=(color[j]*a+pixels[o+j]*old*(1-a))/out;pixels[o+3]=Math.round(255*out);return;}
+  depth[k]=z;pixels[o]=color[0];pixels[o+1]=color[1];pixels[o+2]=color[2];pixels[o+3]=255;
+ }
+ const shadowSize=512,lightCam=camera({az:-2.23,el:.92,zoom:.96,part:!!view.part},shadowSize,shadowSize,result),L=lightCam.project,shadowMap=new Float32Array(shadowSize*shadowSize);shadowMap.fill(Infinity);
  function shadowTriangle(a,b,c){
   const u=L(...a),v=L(...b),q=L(...c),ax=v[0]-u[0],ay=v[1]-u[1],bx=q[0]-u[0],by=q[1]-u[1],ar=ax*by-ay*bx;if(Math.abs(ar)<1e-7)return;
   const x0=Math.max(0,Math.ceil(Math.min(u[0],v[0],q[0])-.5)),x1=Math.min(shadowSize-1,Math.floor(Math.max(u[0],v[0],q[0])-.5)),y0=Math.max(0,Math.ceil(Math.min(u[1],v[1],q[1])-.5)),y1=Math.min(shadowSize-1,Math.floor(Math.max(u[1],v[1],q[1])-.5)),inv=1/ar,dz=v[2]-u[2],dz2=q[2]-u[2];
@@ -188,29 +191,36 @@ function render(result,pos,view,w,h,filament=[67,195,220]){
    pixels[o+3]=255;depth[k]=z;
   }}
  }
- function segment(a,b,col,r,bead=false){
+ function segment(a,b,col,r,bead=false,ghost=false){
   const p=P(a[0],a[1],a[2]),q=P(b[0],b[1],b[2]),dx=q[0]-p[0],dy=q[1]-p[1],dz=q[2]-p[2],rad=clamp(r*scale,bead?.67:.4,bead?6:9);
   if(Math.max(p[0],q[0])+rad<0||Math.min(p[0],q[0])-rad>=w||Math.max(p[1],q[1])+rad<0||Math.min(p[1],q[1])-rad>=h)return;
   // Clip extremely long out-of-range moves to avoid unbounded loops.
   let lo=0,hi=1;for(const [v,d,min,max] of [[p[0],dx,-rad,w+rad],[p[1],dy,-rad,h+rad]]){if(!d){if(v<min||v>max)return;}else{const t0=(min-v)/d,t1=(max-v)/d;lo=Math.max(lo,Math.min(t0,t1));hi=Math.min(hi,Math.max(t0,t1));}}if(lo>hi)return;
-  const n=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))*(hi-lo))),rr=rad*rad,light=bead?shade(col,1.12):col,dark=bead?shade(col,.76):col;
-  if(rad<1){for(let j=0;j<=n;j++){const t=lo+(hi-lo)*j/n;dot(Math.round(p[0]+dx*t),Math.round(p[1]+dy*t),p[2]+dz*t-r*.15,light);}return;}
-  for(let j=0;j<=n;j++){const t=lo+(hi-lo)*j/n,xx=p[0]+dx*t,yy=p[1]+dy*t,z=p[2]+dz*t;for(let iy=Math.floor(yy-rad);iy<=yy+rad;iy++)for(let ix=Math.floor(xx-rad);ix<=xx+rad;ix++){const d=(ix-xx)**2+(iy-yy)**2;if(d<=rr)dot(ix,iy,z-Math.sqrt(rr-d)/scale,bead&&iy>yy+.2?dark:light);}}
+  const n=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))*(hi-lo))),rr=rad*rad;
+  let intensity=1;if(bead&&!ghost){const v=b.map((v,i)=>v-a[i]),len=Math.hypot(...v)||1,d=v.map(x=>x/len),tow=cam.toward,k=dot3(d,tow),face=unit3(tow.map((x,i)=>x-k*d[i])),key=unit3([-.43,-.56,.74]);const l=L(...a.map((x,i)=>(x+b[i])/2)),ix=Math.round(l[0]),iy=Math.round(l[1]);const sh=ix>=0&&ix<shadowSize&&iy>=0&&iy<shadowSize&&l[2]-1.7>shadowMap[iy*shadowSize+ix] ? .60 : 1;intensity=.52+.50*Math.max(0,dot3(face,key))*sh+.14*Math.max(0,face[2]);}
+  const light=bead&&!ghost?shade(col,Math.min(1.13,intensity*1.14)):col,dark=bead&&!ghost?shade(col,intensity*.67):col;
+  if(rad<1){for(let j=0;j<=n;j++){const t=lo+(hi-lo)*j/n;dot(Math.round(p[0]+dx*t),Math.round(p[1]+dy*t),p[2]+dz*t-r*.15,light,ghost);}return;}
+  for(let j=0;j<=n;j++){const t=lo+(hi-lo)*j/n,xx=p[0]+dx*t,yy=p[1]+dy*t,z=p[2]+dz*t;for(let iy=Math.floor(yy-rad);iy<=yy+rad;iy++)for(let ix=Math.floor(xx-rad);ix<=xx+rad;ix++){const d=(ix-xx)**2+(iy-yy)**2;if(d<=rr)dot(ix,iy,z-Math.sqrt(rr-d)/scale,bead&&iy>yy+.2?dark:light,ghost);}}
  }
- let offset=0,machineModel=null;
+ let offset=0,machineModel=null,deposited=0,auxiliary=0;const mode=view.aux||'ghost';
+ if(!view.part){machineModel=machine(pos);offset=machineModel.bedZ;for(const [a,b,c] of machineModel.faces)shadowTriangle(a,b,c);}
+ function eachPath(callback){if(!result||!pos)return;const data=result.data,S=14;let lastLayer=-1,lastZ=0,layerH=.2;
+  for(let i=0;i<=pos.index&&i<result.count;i++){const o=i*S;if(!data[o+7])continue;const f=i===pos.index?pos.f:1;if(f<=0)continue;const x=data[o],y=data[o+1],z=data[o+2],x1=x+(data[o+3]-x)*f,y1=y+(data[o+4]-y)*f,z1=z+(data[o+5]-z)*f;const layer=data[o+8],height=data[o+5]-lastZ;if(layer!==lastLayer){if(height>=.06&&height<=.9)layerH=height;lastLayer=layer;lastZ=data[o+5];}
+   const length=Math.hypot(data[o+3]-x,data[o+4]-y,data[o+5]-z),feed=data[o+11]-(i?data[o-S+11]:0),radius=feed>0&&length>.0001?clamp(feed*Math.PI*.875*.875/length/layerH/2,.08,.8):.235;
+   callback([x,y,z+offset],[x1,y1,z1+offset],radius,Boolean(result.roles?.[i]));
+  }
+ }
+ // Opaque part (and explicitly solid supports) casts a local shadow on the bed.
+ eachPath((a,b,r,aux)=>{if(aux&&mode!=='solid')return;const p=L(...a),q=L(...b),dx=q[0]-p[0],dy=q[1]-p[1],steps=Math.min(1500,Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))))),rad=Math.min(4,Math.max(0,Math.round(r*lightCam.scale)));for(let i=0;i<=steps;i++){const t=i/steps,x=Math.round(p[0]+dx*t),y=Math.round(p[1]+dy*t),z=p[2]+(q[2]-p[2])*t-r;for(let yy=Math.max(0,y-rad);yy<=Math.min(shadowSize-1,y+rad);yy++)for(let xx=Math.max(0,x-rad);xx<=Math.min(shadowSize-1,x+rad);xx++){const k=yy*shadowSize+xx;if(z<shadowMap[k])shadowMap[k]=z;}}});
  if(!view.part){
   const [sx,sy]=P(110,107.5,-81),rx=Math.max(12,scale*202),ry=Math.max(5,scale*(35+Math.abs(Math.sin(view.el||0))*85));
   for(let yy=Math.max(0,Math.floor(sy-ry));yy<Math.min(h,sy+ry);yy++)for(let xx=Math.max(0,Math.floor(sx-rx));xx<Math.min(w,sx+rx);xx++){const rr=((xx-sx)/rx)**2+((yy-sy)/ry)**2;if(rr<1){const off=(yy*w+xx)*4;pixels[off]=2;pixels[off+1]=6;pixels[off+2]=10;pixels[off+3]=Math.round(115*(1-rr)**2);}}
-  machineModel=machine(pos);offset=machineModel.bedZ;for(const [a,b,c] of machineModel.faces)shadowTriangle(a,b,c);for(const [a,b,c,col,ns] of machineModel.faces)raster(a,b,c,col,ns);const decalsAvailable=Boolean(decalTexture('brand'));for(const [a,b,col,r,group,decal] of machineModel.lines)if(!decal||!decalsAvailable)segment(a,b,col,r);
- if(decalsAvailable)for(const d of machineModel.decals){const tex=decalTexture(d.kind);if(!tex)continue;const p=d.points,uv=[[0,0],[1,0],[1,1],[0,1]];raster(p[0],p[1],p[2],C.white,null,tex,[uv[0],uv[1],uv[2]]);raster(p[0],p[2],p[3],C.white,null,tex,[uv[0],uv[2],uv[3]]);}
- }
- else if(result){const z=result.min[2]-.5,ext=Math.max(1,...result.max.map((x,i)=>x-result.min[i])),step=ext/10;for(let i=-1;i<=11;i++){const x=result.min[0]+i*step,y=result.min[1]+i*step;segment([x,result.min[1]-step,z],[x,result.min[1]+11*step,z],[65,82,92],.02);segment([result.min[0]-step,y,z],[result.min[0]+11*step,y,z],[65,82,92],.02);}}
- let deposited=0;
- if(result&&pos){const data=result.data,S=14;let lastLayer=-1,lastZ=0,layerH=.2;for(let i=0;i<=pos.index&&i<result.count;i++){const o=i*S;if(!data[o+7])continue;const f=i===pos.index?pos.f:1;if(f<=0)continue;const x=data[o],y=data[o+1],z=data[o+2],x1=x+(data[o+3]-x)*f,y1=y+(data[o+4]-y)*f,z1=z+(data[o+5]-z)*f;const layer=data[o+8],height=data[o+5]-lastZ;if(layer!==lastLayer){if(height>=.06&&height<=.9)layerH=height;lastLayer=layer;lastZ=data[o+5];}
- // Bead width estimate from interpreted extrusion, 1.75 mm filament and observed layer spacing.
- const length=Math.hypot(data[o+3]-x,data[o+4]-y,data[o+5]-z),feed=data[o+11]-(i?data[o-S+11]:0),radius=feed>0&&length>.0001?clamp(feed*Math.PI*.875*.875/length/layerH/2,.08,.8):.235;
- segment([x,y,z+offset],[x1,y1,z1+offset],filament,radius,true);deposited++;}}
- return{pixels,deposited,bedZ:machineModel?.bedZ??null};
+  for(const [a,b,c,col,ns] of machineModel.faces)raster(a,b,c,col,ns);const decalsAvailable=Boolean(decalTexture('brand'));for(const [a,b,col,r,group,decal] of machineModel.lines)if(!decal||!decalsAvailable)segment(a,b,col,r);
+  if(decalsAvailable)for(const d of machineModel.decals){const tex=decalTexture(d.kind);if(!tex)continue;const p=d.points,uv=[[0,0],[1,0],[1,1],[0,1]];raster(p[0],p[1],p[2],C.white,null,tex,[uv[0],uv[1],uv[2]]);raster(p[0],p[2],p[3],C.white,null,tex,[uv[0],uv[2],uv[3]]);}
+ }else if(result){const lo=result.partMin||result.min,hi=result.partMax||result.max,z=lo[2]-.5,ext=Math.max(1,...hi.map((x,i)=>x-lo[i])),step=ext/10;for(let i=-1;i<=11;i++){const x=lo[0]+i*step,y=lo[1]+i*step;segment([x,lo[1]-step,z],[x,lo[1]+11*step,z],[65,82,92],.02);segment([lo[0]-step,y,z],[lo[0]+11*step,y,z],[65,82,92],.02);}}
+ eachPath((a,b,r,aux)=>{if(!aux){segment(a,b,filament,r,true);deposited++;}else if(mode==='solid'){segment(a,b,[184,198,207],r,true);auxiliary++;}});
+ if(mode==='ghost')eachPath((a,b,r,aux)=>{if(aux){segment(a,b,[184,211,224],r,true,true);auxiliary++;}});
+ return{pixels,deposited,auxiliary,bedZ:machineModel?.bedZ??null};
 }
 return{camera,machine,render,NOZZLE,materials:C};
 });

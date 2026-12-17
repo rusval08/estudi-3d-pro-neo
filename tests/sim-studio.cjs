@@ -23,3 +23,10 @@ for(const [w,h] of [[390,844],[844,390]])for(const az of [-Math.PI,-Math.PI/2,-1
  for(const face of model.faces)for(const p of face.slice(0,3)){const [x,y]=cam.project(...p);assert.ok(x>=-1&&x<=w+1&&y>=-1&&y<=h+1,`fit: ${w}×${h} ${az}/${el}: ${x},${y}`);}
 }
 console.log('PASS detailed machine occupies at least 94% of portrait width and fits all tested angles and travel extremes.');
+const tagged=G.parse('G90\nM83\nG1 X50 Y50 Z.2 F600\n;TYPE:Outer wall\nG1 X100 E3\nG1 Y100 E3\nG1 X50 E3\n;TYPE:Support\nG1 X105 Y70\nG1 X110 E1\nG1 X105 E1\nG1 X110 E1\nG1 X105 E1\nG1 X110 E1');
+const pose=G.positionAt(tagged,tagged.seconds),cfg={part:true,az:-1.25,el:.55,zoom:1};
+const hidden=S.render(tagged,pose,{...cfg,aux:'hidden'},400,400),ghost=S.render(tagged,pose,{...cfg,aux:'ghost'},400,400),visible=S.render(tagged,pose,{...cfg,aux:'solid'},400,400);
+assert.equal(hidden.auxiliary,0);assert.equal(ghost.auxiliary,5);assert.equal(visible.auxiliary,5);assert.equal(hidden.deposited,3);assert.equal(ghost.deposited,hidden.deposited);
+let newGhostPixels=0;for(let i=3;i<hidden.pixels.length;i+=4){if(hidden.pixels[i]===0&&ghost.pixels[i]>0){assert.ok(ghost.pixels[i]<=57,'overlapping support strokes never accumulate opacity');newGhostPixels++;}}
+assert.ok(newGhostPixels>0);assert.notDeepEqual(ghost.pixels,hidden.pixels);assert.notDeepEqual(visible.pixels,ghost.pixels);
+console.log('PASS model shading, role separation, hidden supports, and overlapping translucent pixels bounded at 22%.');

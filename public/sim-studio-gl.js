@@ -15,19 +15,23 @@ function matrix(cam,w,h,depth=850){
 const vhead='#version 300 es\nprecision highp float;\n';
 const mainVS=vhead+`
 layout(location=0)in vec3 aPosition;layout(location=1)in vec3 aNormal;layout(location=2)in vec3 aColor;layout(location=3)in float aKind;layout(location=7)in float aGroup;
-uniform mat4 uMatrix,uLight;uniform vec3 uMotion;out vec3 vPos,vNormal,vColor;out vec4 vShadow;flat out float vKind;
-void main(){vPos=aPosition;if(aGroup>.5&&aGroup<1.5)vPos.z+=uMotion.z;else if(aGroup>1.5&&aGroup<2.5)vPos.y+=uMotion.y;else if(aGroup>2.5&&aGroup<3.5)vPos.xy+=uMotion.xy;else if(aGroup>3.5)vPos.xy+=uMotion.xy*(1.-clamp((aPosition.y-25.)/205.,0.,1.));vNormal=aNormal;vColor=aColor;vKind=aKind;vShadow=uLight*vec4(vPos,1.);gl_Position=uMatrix*vec4(vPos,1.);}`;
+uniform mat4 uMatrix,uLight;uniform vec3 uMotion;out vec3 vPos,vNormal,vColor;out vec4 vShadow;flat out float vKind;out float vAcross;flat out vec3 vSide,vFacing;
+void main(){vAcross=0.;vSide=vec3(0.);vFacing=vec3(0.,0.,1.);vPos=aPosition;if(aGroup>.5&&aGroup<1.5)vPos.z+=uMotion.z;else if(aGroup>1.5&&aGroup<2.5)vPos.y+=uMotion.y;else if(aGroup>2.5&&aGroup<3.5)vPos.xy+=uMotion.xy;else if(aGroup>3.5)vPos.xy+=uMotion.xy*(1.-clamp((aPosition.y-25.)/205.,0.,1.));vNormal=aNormal;vColor=aColor;vKind=aKind;vShadow=uLight*vec4(vPos,1.);gl_Position=uMatrix*vec4(vPos,1.);}`;
+// A camera-facing bead ribbon uses six vertices per deposited move; the fragment
+// shader reconstructs the cylindrical normal. Even large jobs keep curved
+// lighting rather than degenerating into flat, solid-colour GL_LINES.
 const pathVS=vhead+`
 layout(location=0)in vec3 aRing;layout(location=4)in vec3 aA;layout(location=5)in vec3 aB;layout(location=6)in float aR;
-uniform mat4 uMatrix,uLight;uniform vec3 uFilament;uniform float uOffset,uFraction,uLine;uniform int uLast;
-out vec3 vPos,vNormal,vColor;out vec4 vShadow;flat out float vKind;
+uniform mat4 uMatrix,uLight;uniform vec3 uFilament,uEye;uniform float uOffset,uFraction,uPixelRadius,uOpacity;uniform int uLast;
+out vec3 vPos,vNormal,vColor;out vec4 vShadow;flat out float vKind;out float vAcross;flat out vec3 vSide,vFacing;
 void main(){vec3 b=mix(aA,aB,gl_InstanceID==uLast?uFraction:1.);vec3 delta=b-aA;vec3 d=length(delta)>0.00001?normalize(delta):vec3(1.,0.,0.);
-vec3 s=normalize(cross(d,abs(d.z)>.9?vec3(0.,1.,0.):vec3(0.,0.,1.)));vec3 t=cross(d,s);
-vec3 n=aRing.x*s+aRing.y*t;vNormal=uLine>.5?vec3(0.,0.,1.):normalize(n+vec3(0.,0.,.00001));vPos=mix(aA,b,aRing.z)+n*aR+vec3(0.,0.,uOffset);
-vColor=uFilament;vKind=6.;vShadow=uLight*vec4(vPos,1.);gl_Position=uMatrix*vec4(vPos,1.);}`;
+vec3 f=uEye-d*dot(uEye,d);if(length(f)<.0001)f=cross(d,abs(d.z)>.9?vec3(0.,1.,0.):vec3(0.,0.,1.));f=normalize(f);vec3 side=normalize(cross(d,f));
+float r=max(aR,uPixelRadius);vAcross=aRing.x;vSide=side;vFacing=f;vNormal=f;
+vPos=mix(aA,b,aRing.z)+side*aRing.x*r+d*(aRing.z*2.-1.)*r*.36+vec3(0.,0.,uOffset);
+vColor=uFilament;vKind=uOpacity<.999?8.:6.;vShadow=uLight*vec4(vPos,1.);gl_Position=uMatrix*vec4(vPos,1.);}`;
 const fs=vhead+`
-in vec3 vPos,vNormal,vColor;in vec4 vShadow;flat in float vKind;out vec4 outColor;
-uniform vec3 uEye;uniform sampler2D uShadow;uniform float uTexel,uHasShadow;
+in vec3 vPos,vNormal,vColor;in vec4 vShadow;flat in float vKind;in float vAcross;flat in vec3 vSide,vFacing;out vec4 outColor;
+uniform vec3 uEye;uniform sampler2D uShadow;uniform float uTexel,uHasShadow,uOpacity;
 float hash(vec3 p){p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
 float shadow(vec3 n,vec3 key){
  if(uHasShadow<.5)return 1.;
@@ -39,10 +43,12 @@ float shadow(vec3 n,vec3 key){
 }
 float highlight(vec3 r,vec3 l,float power){return pow(max(dot(r,l),0.),power);}
 void main(){
- vec3 n=normalize(vNormal);if(dot(n,uEye)<0.)n=-n;
+ vec3 n=normalize(vNormal);if(vKind>5.5&&vKind<6.5){float a=clamp(vAcross,-.98,.98);n=normalize(vSide*a+vFacing*sqrt(max(.02,1.-a*a)));}
+ if(dot(n,uEye)<0.)n=-n;
+ if(vKind>7.5){outColor=vec4(vec3(.72,.83,.88),uOpacity);return;}
  vec3 key=normalize(vec3(-.43,-.56,.74)),fill=normalize(vec3(.82,-.26,.51)),rim=normalize(vec3(.24,.83,.5));
  float sh=shadow(n,key);
- if(vKind>6.5){
+ if(vKind>6.5&&vKind<7.5){
   vec2 q=(vPos.xy-vec2(110.,107.5))/vec2(260.,242.);float r=length(q);
   float nearContact=exp(-r*r*5.5);float a=(1.-smoothstep(.72,1.22,r))*.76;
   vec3 c=mix(vec3(.075,.105,.139),vec3(.18,.22,.27),.7*sh)*(1.-nearContact*.38);
@@ -78,7 +84,7 @@ void main(){
 const shadowFS=vhead+`void main(){}`;
 const decalVS=vhead+`layout(location=0)in vec3 aPosition;layout(location=1)in vec2 aUV;uniform mat4 uMatrix;out vec2 vUV;void main(){vUV=aUV;gl_Position=uMatrix*vec4(aPosition,1.);}`;
 const decalFS=vhead+`in vec2 vUV;uniform sampler2D uDecal;out vec4 outColor;void main(){vec4 c=texture(uDecal,vUV);if(c.a<.05)discard;outColor=c;}`;
-function program(gl,vs,fs){const p=gl.createProgram();for(const [kind,src] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const s=gl.createShader(kind);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const e=gl.getShaderInfoLog(s);gl.deleteShader(s);throw Error(e);}gl.attachShader(p,s);gl.deleteShader(s);}gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));const u={};for(const k of ['uMatrix','uLight','uEye','uShadow','uTexel','uHasShadow','uFilament','uOffset','uFraction','uLine','uLast','uDecal','uMotion'])u[k]=gl.getUniformLocation(p,k);return {p,u};}
+function program(gl,vs,fs){const p=gl.createProgram();for(const [kind,src] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const s=gl.createShader(kind);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const e=gl.getShaderInfoLog(s);gl.deleteShader(s);throw Error(e);}gl.attachShader(p,s);gl.deleteShader(s);}gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));const u={};for(const k of ['uMatrix','uLight','uEye','uShadow','uTexel','uHasShadow','uFilament','uOffset','uFraction','uPixelRadius','uOpacity','uLast','uDecal','uMotion'])u[k]=gl.getUniformLocation(p,k);return {p,u};}
 function material(col,C){
  if(col===C.screen)return 4;if(col===C.bed)return 3;if(col===C.white||col===C.warning||col===C.cyan)return 5;
  if(col===C.silver||col===C.gold||col===C.metal||col[0]>165&&col[0]<200&&col[1]>165)return 1;
@@ -95,32 +101,33 @@ function geometry(model,C){
  }
  return new Float32Array(verts);
 }
-function deposited(result){
+function deposited(result,auxiliary=false){
  if(!result)return {data:new Float32Array(0),indices:new Int32Array(0)};
- const d=result.data,s=14,instances=new Float32Array(result.count*7),indices=new Int32Array(result.count);let count=0,lastLayer=-1,lastZ=0,layerH=.2;
+ const d=result.data,s=14,capacity=(auxiliary?result.auxiliaryCount:result.partCount)??result.count,instances=new Float32Array(capacity*7),indices=new Int32Array(capacity);let count=0,lastLayer=-1,lastZ=0,layerH=.2;
  for(let i=0;i<result.count;i++){const o=i*s;if(!d[o+7])continue;const layer=d[o+8],height=d[o+5]-lastZ;if(layer!==lastLayer){if(height>=.06&&height<=.9)layerH=height;lastLayer=layer;lastZ=d[o+5];}
+  if(Boolean(result.roles?.[i])!==auxiliary)continue;
   const dist=Math.hypot(d[o+3]-d[o],d[o+4]-d[o+1],d[o+5]-d[o+2]),feed=d[o+11]-(i?d[o-s+11]:0),r=feed>0&&dist>.0001?clamp(feed*Math.PI*.875*.875/dist/layerH/2,.08,.8):.235;
   instances.set(d.subarray(o,o+6),count*7);instances[count*7+6]=r;indices[count++]=i;
  }
  return {data:instances.subarray(0,count*7),indices:indices.subarray(0,count)};
 }
 function progress(indices,pos){if(!pos)return{count:0,fraction:1};let l=0,r=indices.length;while(l<r){const m=(l+r)>>>1;if(indices[m]<=pos.index)l=m+1;else r=m;}return{count:l,fraction:l&&indices[l-1]===pos.index?pos.f:1};}
-function rings(){const a=[];for(let i=0;i<8;i++){const t=i*Math.PI/4,q=(i+1)*Math.PI/4,p=[Math.cos(t),Math.sin(t)],r=[Math.cos(q),Math.sin(q)];a.push(...p,0,...r,0,...r,1,...p,0,...r,1,...p,1);}return new Float32Array(a);}
+function ribbons(){return new Float32Array([-1,0,0,1,0,0,1,0,1,-1,0,0,1,0,1,-1,0,1]);}
 function floorData(){const a=[];for(const p of [[-185,-160,-83],[405,-160,-83],[405,375,-83],[-185,-160,-83],[405,375,-83],[-185,375,-83]])a.push(...p,0,0,1,.1,.12,.14,7,0);return new Float32Array(a);}
 class Studio{
- constructor(canvas,S){this.canvas=canvas;this.S=S;const g=this.gl=canvas.getContext('webgl2',{alpha:true,antialias:true,premultipliedAlpha:false,preserveDrawingBuffer:true,powerPreference:'high-performance'});if(!g)throw Error('WebGL 2 no disponible');
+ constructor(canvas,S){this.canvas=canvas;this.S=S;const g=this.gl=canvas.getContext('webgl2',{alpha:true,antialias:true,stencil:true,premultipliedAlpha:true,preserveDrawingBuffer:true,powerPreference:'high-performance'});if(!g)throw Error('WebGL 2 no disponible');
  this.surface=program(g,mainVS,fs);this.path=program(g,pathVS,fs);this.depth=program(g,mainVS,shadowFS);this.pathDepth=program(g,pathVS,shadowFS);this.decals=program(g,decalVS,decalFS);
  this.model=g.createBuffer();this.sceneVAO=this.meshVAO(this.model);this.floor=g.createBuffer();this.floorVAO=this.meshVAO(this.floor);g.bindBuffer(g.ARRAY_BUFFER,this.floor);g.bufferData(g.ARRAY_BUFFER,floorData(),g.STATIC_DRAW);
- this.instanceBuffer=g.createBuffer();this.ring=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,this.ring);g.bufferData(g.ARRAY_BUFFER,rings(),g.STATIC_DRAW);this.line=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,this.line);g.bufferData(g.ARRAY_BUFFER,new Float32Array([0,0,0,0,0,1]),g.STATIC_DRAW);
- this.pathVAO=this.instanceVAO(this.ring);this.lineVAO=this.instanceVAO(this.line);
+ this.instanceBuffer=g.createBuffer();this.auxBuffer=g.createBuffer();this.ring=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,this.ring);g.bufferData(g.ARRAY_BUFFER,ribbons(),g.STATIC_DRAW);
+ this.pathVAO=this.instanceVAO(this.ring,this.instanceBuffer);this.auxVAO=this.instanceVAO(this.ring,this.auxBuffer);this.hasStencil=g.getParameter(g.STENCIL_BITS)>0;if(!this.hasStencil)throw Error("Transparència sense stencil: motor local de reserva");
  this.decalBuffer=g.createBuffer();this.decalVAO=g.createVertexArray();g.bindVertexArray(this.decalVAO);g.bindBuffer(g.ARRAY_BUFFER,this.decalBuffer);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,3,g.FLOAT,false,20,0);g.enableVertexAttribArray(1);g.vertexAttribPointer(1,2,g.FLOAT,false,20,12);g.bindVertexArray(null);
  this.textures={};this.initDecals();this.size=Math.min(1536,g.getParameter(g.MAX_TEXTURE_SIZE));this.shadow=g.createTexture();g.bindTexture(g.TEXTURE_2D,this.shadow);g.texImage2D(g.TEXTURE_2D,0,g.DEPTH_COMPONENT24,this.size,this.size,0,g.DEPTH_COMPONENT,g.UNSIGNED_INT,null);
  g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.NEAREST);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.NEAREST);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);
  this.fbo=g.createFramebuffer();g.bindFramebuffer(g.FRAMEBUFFER,this.fbo);g.framebufferTexture2D(g.FRAMEBUFFER,g.DEPTH_ATTACHMENT,g.TEXTURE_2D,this.shadow,0);g.drawBuffers([g.NONE]);g.readBuffer(g.NONE);this.hasShadow=g.checkFramebufferStatus(g.FRAMEBUFFER)===g.FRAMEBUFFER_COMPLETE;g.bindFramebuffer(g.FRAMEBUFFER,null);
- g.enable(g.DEPTH_TEST);g.depthFunc(g.LEQUAL);g.disable(g.CULL_FACE);g.clearColor(0,0,0,0);this.previous=null;this.pathInfo=deposited(null);this.modelKey='';this.currentModel=null;
+ g.enable(g.DEPTH_TEST);g.depthFunc(g.LEQUAL);g.disable(g.CULL_FACE);g.clearColor(0,0,0,0);this.previous=null;this.pathInfo=deposited(null);this.auxInfo=deposited(null,true);this.modelKey='';this.currentModel=null;
  }
  meshVAO(buffer){const g=this.gl,v=g.createVertexArray();g.bindVertexArray(v);g.bindBuffer(g.ARRAY_BUFFER,buffer);for(const [i,n,off] of [[0,3,0],[1,3,12],[2,3,24],[3,1,36],[7,1,40]]){g.enableVertexAttribArray(i);g.vertexAttribPointer(i,n,g.FLOAT,false,44,off);}g.bindVertexArray(null);return v;}
- instanceVAO(base){const g=this.gl,v=g.createVertexArray();g.bindVertexArray(v);g.bindBuffer(g.ARRAY_BUFFER,base);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,3,g.FLOAT,false,12,0);g.bindBuffer(g.ARRAY_BUFFER,this.instanceBuffer);for(const [i,n,o] of [[4,3,0],[5,3,12],[6,1,24]]){g.enableVertexAttribArray(i);g.vertexAttribPointer(i,n,g.FLOAT,false,28,o);g.vertexAttribDivisor(i,1);}g.bindVertexArray(null);return v;}
+ instanceVAO(base,buffer){const g=this.gl,v=g.createVertexArray();g.bindVertexArray(v);g.bindBuffer(g.ARRAY_BUFFER,base);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,3,g.FLOAT,false,12,0);g.bindBuffer(g.ARRAY_BUFFER,buffer);for(const [i,n,o] of [[4,3,0],[5,3,12],[6,1,24]]){g.enableVertexAttribArray(i);g.vertexAttribPointer(i,n,g.FLOAT,false,28,o);g.vertexAttribDivisor(i,1);}g.bindVertexArray(null);return v;}
  initDecals(){const g=this.gl;
  for(const [name,w,h] of [['brand',1024,180],['bed',512,140],['volume',1024,100],['screen',512,512]]){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.textAlign='center';x.textBaseline='middle';
   if(name==='brand'){x.fillStyle='#eeeef0';x.font='italic 750 126px Arial,sans-serif';x.fillText('CREALITY',w/2,h/2,w*.94);}
@@ -129,25 +136,31 @@ class Studio{
   if(name==='screen'){x.strokeStyle='#8cce59';x.lineWidth=20;x.lineJoin='round';x.beginPath();x.moveTo(256,72);x.lineTo(152,252);x.lineTo(255,211);x.lineTo(355,252);x.closePath();x.stroke();x.fillStyle='#d9dbdc';x.font='italic bold 73px Arial';x.fillText('CREALITY',256,329,460);}
   const tex=g.createTexture();g.bindTexture(g.TEXTURE_2D,tex);g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL,true);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,c);g.generateMipmap(g.TEXTURE_2D);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);this.textures[name]=tex;
  }g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL,false);}
- update(result,pos,part){const g=this.gl;if(result!==this.previous){this.previous=result;this.pathInfo=deposited(result);g.bindBuffer(g.ARRAY_BUFFER,this.instanceBuffer);g.bufferData(g.ARRAY_BUFFER,this.pathInfo.data,g.STATIC_DRAW);}
+ update(result,pos,part){const g=this.gl;if(result!==this.previous){this.previous=result;this.pathInfo=deposited(result);this.auxInfo=deposited(result,true);g.bindBuffer(g.ARRAY_BUFFER,this.instanceBuffer);g.bufferData(g.ARRAY_BUFFER,this.pathInfo.data,g.STATIC_DRAW);g.bindBuffer(g.ARRAY_BUFFER,this.auxBuffer);g.bufferData(g.ARRAY_BUFFER,this.auxInfo.data,g.STATIC_DRAW);}
  if(part)return;this.motion=pos?[clamp(pos.x,0,220)-110,clamp(pos.y,0,215)-25,180-clamp(pos.z,0,245)]:[0,0,0];
  if(!this.currentModel){this.currentModel=this.S.machine();const a=geometry(this.currentModel,this.S.materials);this.modelCount=a.length/11;g.bindBuffer(g.ARRAY_BUFFER,this.model);g.bufferData(g.ARRAY_BUFFER,a,g.STATIC_DRAW);}
 
  }
  use(obj,mat,lm,eye){const g=this.gl;g.useProgram(obj.p);g.uniformMatrix4fv(obj.u.uMatrix,false,mat);g.uniformMatrix4fv(obj.u.uLight,false,lm);g.uniform3fv(obj.u.uEye,eye);g.uniform1i(obj.u.uShadow,0);g.uniform1f(obj.u.uTexel,1/this.size);g.uniform1f(obj.u.uHasShadow,this.hasShadow?1:0);g.uniform3fv(obj.u.uMotion,this.motion||[0,0,0]);}
- drawPath(obj,mat,lm,eye,prog,offset,filament){if(!prog.count)return;const g=this.gl,lines=prog.count>55000;this.use(obj,mat,lm,eye);g.uniform3fv(obj.u.uFilament,filament.map(n=>n/255));g.uniform1f(obj.u.uOffset,offset);g.uniform1f(obj.u.uFraction,prog.fraction);g.uniform1i(obj.u.uLast,prog.count-1);g.uniform1f(obj.u.uLine,lines?1:0);g.bindVertexArray(lines?this.lineVAO:this.pathVAO);g.drawArraysInstanced(lines?g.LINES:g.TRIANGLES,0,lines?2:48,prog.count);}
+ drawPath(obj,mat,lm,eye,prog,offset,filament,pixelRadius,auxiliary=false,opacity=1){if(!prog.count)return;const g=this.gl;this.use(obj,mat,lm,eye);g.uniform3fv(obj.u.uFilament,filament.map(n=>n/255));g.uniform1f(obj.u.uOffset,offset);g.uniform1f(obj.u.uFraction,prog.fraction);g.uniform1f(obj.u.uPixelRadius,pixelRadius);g.uniform1f(obj.u.uOpacity,opacity);g.uniform1i(obj.u.uLast,prog.count-1);g.bindVertexArray(auxiliary?this.auxVAO:this.pathVAO);g.drawArraysInstanced(g.TRIANGLES,0,6,prog.count);}
  drawDecals(mat){const g=this.gl,p=this.decals;g.useProgram(p.p);g.uniformMatrix4fv(p.u.uMatrix,false,mat);g.uniform1i(p.u.uDecal,1);g.activeTexture(g.TEXTURE1);g.bindVertexArray(this.decalVAO);g.enable(g.BLEND);g.blendFunc(g.SRC_ALPHA,g.ONE_MINUS_SRC_ALPHA);g.depthMask(false);for(const d of this.currentModel?.decals||[]){const ps=d.points,uv=[[0,0],[1,0],[1,1],[0,1]],a=[];for(const i of [0,1,2,0,2,3])a.push(ps[i][0],ps[i][1],ps[i][2]+(d.group===1?this.motion[2]:0),...uv[i]);g.bindBuffer(g.ARRAY_BUFFER,this.decalBuffer);g.bufferData(g.ARRAY_BUFFER,new Float32Array(a),g.DYNAMIC_DRAW);g.bindTexture(g.TEXTURE_2D,this.textures[d.kind]);g.drawArrays(g.TRIANGLES,0,6);}g.depthMask(true);g.disable(g.BLEND);g.activeTexture(g.TEXTURE0);}
  render(result,pos,view,w,h,filament){const g=this.gl;if(g.isContextLost())throw Error('Context WebGL interromput');if(this.canvas.width!==w)this.canvas.width=w;if(this.canvas.height!==h)this.canvas.height=h;
- const part=Boolean(view.part&&result),cam=this.S.camera(view,w,h,result),extent=part?Math.hypot(...result.max.map((x,i)=>x-result.min[i])):0,depth=Math.max(850,extent*2),mat=matrix(cam,w,h,depth);
+ const part=Boolean(view.part&&result),cam=this.S.camera(view,w,h,result),extent=part?Math.hypot(...(result.partMax||result.max).map((x,i)=>x-(result.partMin||result.min)[i])):0,depth=Math.max(850,extent*2),mat=matrix(cam,w,h,depth);
  const lightCam=this.S.camera({az:-2.23,el:.92,zoom:.96,part},this.size,this.size,result),lightMat=matrix(lightCam,this.size,this.size,depth),eye=cam.toward;
- this.update(result,pos,part);const prog=progress(this.pathInfo.indices,pos),offset=part?0:(this.currentModel?.bedZ??0)+(this.motion?.[2]??0);
+ this.update(result,pos,part);const prog=progress(this.pathInfo.indices,pos),aux=progress(this.auxInfo.indices,pos),mode=view.aux||'ghost',offset=part?0:(this.currentModel?.bedZ??0)+(this.motion?.[2]??0);
  if(this.hasShadow){g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,null);g.bindFramebuffer(g.FRAMEBUFFER,this.fbo);g.viewport(0,0,this.size,this.size);g.clear(g.DEPTH_BUFFER_BIT);g.enable(g.POLYGON_OFFSET_FILL);g.polygonOffset(1.4,1.8);
  if(!part){this.use(this.depth,lightMat,lightMat,eye);g.bindVertexArray(this.sceneVAO);g.drawArrays(g.TRIANGLES,0,this.modelCount);}
- if(prog.count<22000)this.drawPath(this.pathDepth,lightMat,lightMat,eye,prog,offset,filament);
+ this.drawPath(this.pathDepth,lightMat,lightMat,lightCam.toward,prog,offset,filament,.55/lightCam.scale);
+ if(mode==='solid')this.drawPath(this.pathDepth,lightMat,lightMat,lightCam.toward,aux,offset,[184,198,207],.55/lightCam.scale,true);
  g.disable(g.POLYGON_OFFSET_FILL);g.bindFramebuffer(g.FRAMEBUFFER,null);}
- g.viewport(0,0,w,h);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,this.shadow);
+ g.viewport(0,0,w,h);g.clearStencil(0);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT|g.STENCIL_BUFFER_BIT);g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,this.shadow);
  if(!part){this.use(this.surface,mat,lightMat,eye);if(view.el>0){g.enable(g.BLEND);g.blendFunc(g.SRC_ALPHA,g.ONE_MINUS_SRC_ALPHA);g.depthMask(false);g.bindVertexArray(this.floorVAO);g.drawArrays(g.TRIANGLES,0,6);g.depthMask(true);g.disable(g.BLEND);}g.bindVertexArray(this.sceneVAO);g.drawArrays(g.TRIANGLES,0,this.modelCount);}
- this.drawPath(this.path,mat,lightMat,eye,prog,offset,filament);
+ this.drawPath(this.path,mat,lightMat,eye,prog,offset,filament,.58/cam.scale);
+ if(mode==='solid')this.drawPath(this.path,mat,lightMat,eye,aux,offset,[184,198,207],.58/cam.scale,true);
+ // Draw ghosted auxiliaries only once per pixel. Hundreds of overlapping
+ // strands cannot accumulate into a solid block, and opaque geometry occludes them.
+ if(mode==='ghost'&&aux.count&&this.hasStencil){g.enable(g.STENCIL_TEST);g.stencilMask(0xff);g.stencilFunc(g.EQUAL,0,0xff);g.stencilOp(g.KEEP,g.KEEP,g.INCR);g.enable(g.BLEND);g.blendFuncSeparate(g.SRC_ALPHA,g.ONE_MINUS_SRC_ALPHA,g.ONE,g.ONE_MINUS_SRC_ALPHA);g.depthMask(false);this.drawPath(this.path,mat,lightMat,eye,aux,offset,[184,198,207],.38/cam.scale,true,.22);g.depthMask(true);g.disable(g.BLEND);g.disable(g.STENCIL_TEST);}
+
  if(!part)this.drawDecals(mat);g.bindVertexArray(null);
  }
 }
