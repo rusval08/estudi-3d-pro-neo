@@ -33,7 +33,7 @@ const zoomBy=f=>{view.zoom=Math.max(.35,Math.min(8,view.zoom*f));redraw();};
 $('simZoomIn').addEventListener('click',()=>zoomBy(1.3));$('simZoomOut').addEventListener('click',()=>zoomBy(1/1.3));$('simCenter').addEventListener('click',()=>{resetCamera();redraw();});
 $('simRotateLeft').addEventListener('click',()=>{view.az-=Math.PI/6;redraw();});$('simRotateRight').addEventListener('click',()=>{view.az+=Math.PI/6;redraw();});
 $('simPan').addEventListener('click',()=>{pan=!pan;$('simPan').setAttribute('aria-pressed',String(pan));$('simPan').textContent=pan?'Girar':'Desplaçar';});
-$('simFull').addEventListener('click',()=>{const p=$('printerDashboard'),on=p.classList.toggle('sim-expanded');$('simFull').textContent=on?'Vista normal':'Ampliar visor';$('simFull').setAttribute('aria-pressed',String(on));redraw();});
+$('simFull').addEventListener('click',()=>{const p=$('printerDashboard'),on=p.classList.toggle('sim-expanded');$('simFull').textContent=on?'Vista normal':'Ampliar visor';$('simFull').setAttribute('aria-pressed',String(on));redraw();$('simVisual').scrollIntoView({block:'start',behavior:'smooth'});});
 $('simColor').addEventListener('change',()=>{color=colors[$('simColor').value]||colors.cyan;redraw();});
 function gesture(){const a=[...pointers.values()];if(a.length===1)return{x:a[0].x,y:a[0].y,d:0};if(a.length>1)return{x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2,d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)};return null;}
 canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});});
