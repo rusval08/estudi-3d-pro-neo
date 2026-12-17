@@ -63,3 +63,32 @@ main{max-width:1180px}header{margin:0 0 12px;gap:12px}header img{width:53px;heig
 #libraryRenameDialog label{display:grid;gap:8px;font-size:13px;color:#c0d8e8}
 #libraryRenameDialog input{width:100%;margin-bottom:14px}
 #libraryRenameDialog .lib-actions{display:flex;justify-content:flex-end;gap:8px}
+
+/* Interactive 3D printer studio: full machine or isolated deposited material. */
+.sim-visual{min-width:0;display:grid;gap:7px;align-content:start}
+.sim-stage{display:block;position:relative;background:radial-gradient(ellipse at 50% 34%,#294b60 0,#152b3c 48%,#071724 100%);box-shadow:inset 0 0 30px #030b1460;align-self:start}
+.sim-stage canvas{display:block;width:100%;height:auto;touch-action:none;cursor:grab}
+.sim-stage canvas:active{cursor:grabbing}
+.sim-stage canvas:focus-visible{outline:2px solid #6de0ff;outline-offset:-3px}
+.sim-virtual-label{position:absolute;left:8px;bottom:8px;font-size:9px;letter-spacing:1px;color:#b8d7e4;background:#071727bf;border-radius:4px;padding:4px 6px;pointer-events:none}
+.sim-camera{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.sim-camera button,.sim-camera select{min-width:0;width:100%;min-height:37px;font-size:11px;padding:6px;border-radius:6px;white-space:normal}
+.sim-camera select{color:#dbeef6;background:#10293b;border:1px solid #375a70}
+.sim-camera button[aria-pressed=true]{border-color:#59ccef;background:#194762}
+.sim-orbit{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;grid-column:1/-1}
+.sim-orbit button{font-size:17px;line-height:1;padding:5px}
+.sim-color{display:flex;align-items:center;gap:6px;grid-column:1/-1;font-size:11px;color:#bdd6e5}
+.sim-color select{flex:1}
+.sim-view-help{color:#a7c7d8;font-size:10px;margin:0;text-align:center}
+.sim-primary-actions{display:flex;gap:7px;margin-top:8px}
+.sim-primary-actions button{flex:1;min-height:42px}
+#simPlay:not(:disabled){background:#158dc1;border-color:#43c9ed;color:white}
+.sim-physical{border-top:1px solid #35576b;padding:10px 0 0;margin-top:10px;font-size:12px;color:#aecbdc}
+.sim-physical summary{cursor:pointer;font-weight:650;color:#d4e4ed}
+.sim-physical .sim-file a{display:flex;align-items:center;justify-content:center;text-decoration:none}
+.sim-expanded .printer-main{grid-template-columns:1fr}
+.sim-expanded .sim-stage{max-width:100%}
+.sim-expanded .sim-camera{grid-template-columns:repeat(4,minmax(0,1fr))}
+.sim-expanded .sim-orbit{grid-column:auto}
+.sim-expanded .sim-color{grid-column:span 2}
+@media(max-width:600px){.sim-camera button,.sim-camera select{min-height:40px}.sim-primary-actions{flex-wrap:wrap}.sim-primary-actions button{font-size:13px}.sim-expanded .sim-camera{grid-template-columns:repeat(2,minmax(0,1fr))}}
