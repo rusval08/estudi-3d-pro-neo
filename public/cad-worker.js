@@ -1,2 +1,2 @@
-importScripts('./cad-core.js');
-self.onmessage=({data})=>{try{if(data.kind==='image'){const r=PrintLabCAD.imageMask(data.gray,data.w,data.h,data.options);self.postMessage({kind:'image',result:r},[r.mask.buffer]);}else if(data.kind==='mesh'){const r=PrintLabCAD.mesh(data.grid,data.nx,data.ny,data.dx,data.dy);self.postMessage({kind:'mesh',result:r},[r.buffer]);}}catch(e){self.postMessage({error:e.message||'Error de geometria.'});}};
+importScripts('./cad-core.js','./vendor/earcut.js','./cad-precision.js');
+self.onmessage=({data})=>{try{if(data.kind==='image'){const r=PrintLabCAD.imageMask(data.gray,data.w,data.h,data.options);self.postMessage({kind:'image',result:r},[r.mask.buffer]);}else if(data.kind==='mesh'){const r=PrintLabPrecision.buildOrGrid(data.draft,data);self.postMessage({kind:'mesh',result:r},[r.buffer]);}}catch(e){self.postMessage({error:e.message||'Error de geometria.'});}};

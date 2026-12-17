@@ -59,3 +59,9 @@ El visor WebGL usa la malla STL completa real de la peça, profunditat per píxe
 ### 4.0.1 · Motor gràfic universal
 
 Si WebGL no està disponible, el nou motor de reserva rasteritza tots els triangles amb un búfer de profunditat per píxel, la mateixa càmera i materials. No es redueix la geometria a una graella de blocs visibles ni a una mostra STL; en arrossegar redueix només la resolució de pantalla per fluïdesa. La limitació física de la malla CAD exportada continua sent la mateixa. La prova comprova que l'orifici d'una anella conserva els píxels buits al centre i que un bloc conserva la superfície sòlida.
+
+## 4.1 · Precisió geomètrica i biblioteca
+
+Els contorns manuals simples, bases geomètriques, forats i detalls interiors independents s'extrudeixen ara vectorialment, amb triangulació Earcut i verificació de vores orientades i volum positiu. Les corbes es representen amb segments (objectiu de desviació geomètrica 0,012 mm, subjecte a límits de segmentació); no és una tolerància garantida d'impressió. El mateix motor produeix la malla del visor, STL i laminació geomètrica. Una forma amb imatges, text físic, interseccions, detalls superposats o contorns no verificables continua amb el motor de quadrícula, indicant el motiu. Es mantenen totes les eines, la compatibilitat de projectes i el treball local.
+
+Biblioteca: cerca, tipus, ordenació, filtre d'actives/preferides/arxivades/totes, canvi de nom, duplicació de CAD/model simple/STL i arxiu reversible. Les preferències es guarden amb les peces i a la còpia completa. No s'elimina cap peça. Proves: `node tests/cad-precision.cjs` i proves anteriors.
