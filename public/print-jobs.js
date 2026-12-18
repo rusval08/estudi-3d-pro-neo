@@ -7,13 +7,14 @@ async function transaction(mode,action){const connection=await db();return new P
 function status(s){$('jobStatus').textContent=s;}
 function clock(seconds){if(!Number.isFinite(seconds)||seconds<0)return '—';const m=Math.round(seconds/60);return Math.floor(m/60)+' h '+(m%60)+' min';}
 async function refresh(){catalog=await transaction('readonly',(s,ok)=>{const r=s.getAll();r.onsuccess=()=>ok(r.result);});catalog.sort((a,b)=>b.updated-a.updated);render();}
-function thumbnail(r){
- const c=document.createElement('canvas');c.width=240;c.height=180;const ctx=c.getContext('2d');ctx.fillStyle='#081727';ctx.fillRect(0,0,240,180);
- const {data,count,partMin:min,partMax:max}=r;if(!data||!min||!max)return null;
- const center=min.map((v,i)=>(v+max[i])/2),scale=135/Math.max(1,Math.hypot(...max.map((v,i)=>v-min[i])));
- const project=(x,y,z)=>[120+((x-center[0])-(y-center[1]))*.707*scale,90+((x-center[0]+y-center[1])*.35-(z-center[2]))*scale];
- const stride=PrintLabSim.STRIDE,step=Math.max(1,Math.ceil(count/40000));ctx.strokeStyle='#70d9ee';ctx.lineWidth=.65;ctx.beginPath();
- for(let i=0;i<count;i+=step){const o=i*stride;if(!data[o+7]||r.roles?.[i]===PrintLabSim.ROLE.AUXILIARY)continue;ctx.moveTo(...project(data[o],data[o+1],data[o+2]));ctx.lineTo(...project(data[o+3],data[o+4],data[o+5]));}ctx.stroke();return c.toDataURL('image/png');
+async function thumbnail(r){
+ const w=480,h=360,c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d');
+ const view={az:-1.05,el:.42,zoom:1,panX:0,panY:0,part:true,aux:'hidden',tight:true},pos=PrintLabSim.positionAt(r,r.seconds),color=[220,223,227];
+ let worker;
+ try{
+  const pixels=await new Promise((resolve,reject)=>{worker=new Worker(new URL('sim-studio-worker.js',document.baseURI));const timeout=setTimeout(()=>reject(Error('Vista 3D no disponible')),45000);worker.onerror=e=>{clearTimeout(timeout);reject(e);};worker.onmessage=({data})=>{clearTimeout(timeout);if(data.pixels)resolve(data.pixels);else reject(Error(data.error||'Vista 3D no disponible'));};worker.postMessage({type:'data',result:{data:r.data,roles:r.roles,count:r.count,min:r.min,max:r.max,partMin:r.partMin,partMax:r.partMax}});worker.postMessage({type:'render',id:1,epoch:1,pos,view,width:w,height:h,color});});
+  ctx.putImageData(new ImageData(pixels,w,h),0,0);return c.toDataURL('image/png');
+ }catch(e){return null;}finally{worker?.terminate();}
 }
 function openJob(j){const file=new File([j.file],j.name,{type:'text/plain'});document.dispatchEvent(new CustomEvent('printlab:simulate-gcode',{detail:file}));document.dispatchEvent(new CustomEvent('printlab:review-gcode',{detail:file}));window.PrintLabScreens?.open('home','printerDashboard');}
 function renderHomeJobs(){const recent=$('homeRecent');if(!recent)return;let host=$('homeGcodePieces');if(!host){host=document.createElement('div');host.id='homeGcodePieces';host.className='home-recent';recent.after(host);}host.replaceChildren();for(const j of catalog.filter(j=>!j.archived)){const b=document.createElement('button');b.type='button';b.className='recent-piece';b.onclick=()=>openJob(j);if(j.thumbnail){const img=document.createElement('img');img.src=j.thumbnail;img.alt='Vista de '+j.name;img.style.cssText='width:100%;max-width:240px;display:block;border-radius:8px';b.append(img);}const name=document.createElement('strong');name.textContent=j.name.replace(/\\.gcode$/i,'');b.append(name);host.append(b);}}
@@ -36,7 +37,7 @@ function render(){renderHomeJobs();
 function change(id,fn){return transaction('readwrite',(s,ok,fail)=>{const r=s.get(id);r.onsuccess=()=>{if(!r.result)return fail(Error('Fitxer no disponible.'));s.put(fn(r.result));ok(true);};});}
 async function save(file,r){
  if(!file?.size||file.size>30*1024*1024)return;
- const image=thumbnail(r);const hash=await crypto.subtle.digest('SHA-256',await PrintLabFiles.read(file)),id=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
+ const image=await thumbnail(r);const hash=await crypto.subtle.digest('SHA-256',await PrintLabFiles.read(file)),id=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
  await transaction('readwrite',(s,ok,fail)=>{const req=s.getAll();req.onsuccess=()=>{const all=req.result,old=all.find(j=>j.id===id);if(!old&&(all.length>=MAX_FILES||all.reduce((n,j)=>n+j.bytes,0)+file.size>MAX_BYTES))return fail(Error('Historial ple: descarrega els fitxers i elimina els que ja no necessitis. La simulació segueix disponible.'));s.put({id,name:file.name,file,thumbnail:image||old?.thumbnail,bytes:file.size,updated:Date.now(),seconds:r.seconds,layers:r.layers,material:r.material,archived:old?.archived||false});ok(true);};});
  await refresh();status('G-code desat al dispositiu. Conserva una còpia externa dels fitxers importants.');
 }
