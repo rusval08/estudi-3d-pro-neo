@@ -1,7 +1,7 @@
 /* PrintLab Pro: client for the existing K2 SE slicing service. Never sends commands to a printer. */
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.PrintLabRemote=api;})(typeof self!=='undefined'?self:globalThis,function(){
 'use strict';
-const BASE='https://estudi-3d-k2-se-slicer.onrender.com',MB=1024*1024,MAX_OUTPUT=30*MB;
+const BASE='https://printlab-pro-creality-connector.onrender.com',MB=1024*1024,MAX_OUTPUT=30*MB;
 const jobId=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 function binarySTL(buffer,parse){
  const dv=new DataView(buffer);
@@ -14,7 +14,7 @@ function eligibility(meta,settings){
  if(!meta)return 'Selecciona i analitza una peça STL.';
  if(!settings.confirmed)return 'Confirma les cotes, el broquet i el material reals.';
  if(Number(settings.nozzle)!==0.4)return 'El motor actual només admet el broquet de 0,4 mm.';
- if(!['PLA','PETG'].includes(settings.material))return 'El motor actual només admet PLA o PETG.';
+ if(!['PLA','PETG','PLA_SOLID','PETG_SOLID'].includes(settings.material))return 'El motor actual admet PLA, PETG i els perfils SOLID.';
  if(meta.dims.some((n,i)=>n>[220,215,245][i]+1e-5))return 'La peça supera el volum K2 SE en aquesta orientació.';
  if(meta.degenerate||!(meta.signedVolume>0))return 'Repara la malla i comprova les normals abans de laminar.';
  return '';
@@ -30,10 +30,10 @@ async function fetchBound(url,opts={},ms=95000,signal){
 async function json(response){const j=await response.json().catch(()=>({}));if(!response.ok)throw Error(j.error||'Error HTTP '+response.status);return j;}
 function checkedRaw(raw){if(!(raw instanceof ArrayBuffer)||raw.byteLength<1000||raw.byteLength>MAX_OUTPUT)throw Error('G-code buit, incomplet o superior a 30 MB.');return raw;}
 async function generate(bytes,{material,support,signal,notify=()=>{}}={}){
- if(!['PLA','PETG'].includes(material)||!(bytes instanceof ArrayBuffer))throw Error('Configuració de laminació no vàlida.');
+ if(!['PLA','PETG','PLA_SOLID','PETG_SOLID'].includes(material)||!(bytes instanceof ArrayBuffer))throw Error('Configuració de laminació no vàlida.');
  notify('Connectant al laminador K2 SE (el servidor pot estar adormit)…');
- const h=await json(await fetchBound(BASE+'/health',{},95000,signal));
- if(!h.ready||!h.materials?.includes(material)||!String(h.profile).includes('K2 SE 0.4 nozzle'))throw Error('El perfil K2 SE de 0,4 mm no està disponible.');
+ let h;for(let attempt=0;attempt<3;attempt++){try{h=await json(await fetchBound(BASE+'/health',{},170000,signal));if(h.ready)break;throw Error('El motor encara s’està iniciant.');}catch(e){if(signal?.aborted||attempt===2)throw e;notify('El connector o el motor s’està iniciant. Reintentant…');await sleep(3000,signal);}}
+ if(!h.ready||!h.materials?.includes(material)||!String(h.profile).includes('Creality Print')||!String(h.profile).includes('K2 SE 0.4 nozzle'))throw Error('El perfil K2 SE de 0,4 mm no està disponible.');
  if(bytes.byteLength>(h.maxStlBytes||17500084))throw Error('L’STL supera el límit del motor. Redueix-ne la complexitat.');
  const q='?'+new URLSearchParams({material,support:support?'1':'0'}),post={method:'POST',headers:{'Content-Type':'application/octet-stream'}};
  // The existing application verifies this synchronous route with a digital cube.

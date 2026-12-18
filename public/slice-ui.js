@@ -56,7 +56,7 @@ $('sliceReport').onclick=()=>{if(!rec||stale)return;const content=['PRINTLAB PRO
 for(const id of ['shape','modelX','modelY','modelZ','modelHole','projectName'])$(id).addEventListener('input',()=>invalidate('param'));
 
 let remoteController=null,remoteVersion=0,remoteFile=null;
-function realSettings(){return{nozzle:Number($('sliceNozzle').value),material:$('sliceMaterial').value,support:$('realSliceSupports').value==='1',confirmed:$('realSliceConfirm').checked};}
+function realSettings(){return{nozzle:Number($('sliceNozzle').value),material:$('sliceMaterial').value+($('realSliceDensity').value==='solid'&&['PLA','PETG'].includes($('sliceMaterial').value)?'_SOLID':''),support:$('realSliceSupports').value==='1',confirmed:$('realSliceConfirm').checked};}
 function remoteStatus(message,warn=false){$('realSliceStatus').textContent=message;$('realSliceStatus').style.color=warn?'#ffd39e':'';}
 function resetRemote(message){remoteVersion++;remoteController?.abort();remoteController=null;remoteFile=null;$('realSliceResult').hidden=true;$('realSliceConfirm').checked=false;$('realSliceReviewed').checked=false;$('realSliceDownload').disabled=true;$('realSliceStop').hidden=true;refreshRemote(message);}
 function refreshRemote(message){const s=realSettings(),reason=PrintLabRemote.eligibility(stale?null:meta,s);$('realSliceGenerate').disabled=!!reason||!!remoteController||!buffer;if(message||(!remoteController&&!remoteFile))remoteStatus(message||reason||'Preparat per generar G-code amb el perfil de la K2 SE.');}
@@ -75,10 +75,10 @@ async function generateRemote(){
  }catch(e){if(token===remoteVersion)remoteStatus('No s’ha generat G-code: '+e.message,true);}
  finally{if(token===remoteVersion){remoteController=null;$('realSliceStop').hidden=true;$('realSliceGenerate').disabled=!!PrintLabRemote.eligibility(stale?null:meta,realSettings())||!buffer;}}
 }
-$('realSliceConfirm').onchange=()=>{if(!$('realSliceConfirm').checked&&remoteFile)resetRemote('Confirma novament la peça abans de generar.');else refreshRemote();};$('realSliceSupports').onchange=()=>resetRemote('Configuració de suports modificada. Confirma la peça de nou.');
+$('realSliceConfirm').onchange=()=>{if(!$('realSliceConfirm').checked&&remoteFile)resetRemote('Confirma novament la peça abans de generar.');else refreshRemote();};$('realSliceSupports').onchange=()=>resetRemote('Configuració de suports modificada. Confirma la peça de nou.');$('realSliceDensity').onchange=()=>resetRemote('Perfil de procés modificat. Confirma la peça de nou.');
 $('realSliceGenerate').onclick=generateRemote;
 $('realSliceStop').onclick=()=>{resetRemote('Seguiment aturat. Si s’havia iniciat la laminació, el treball del servidor pot continuar.');};
-$('realSliceTest').onclick=()=>{if(remoteController)return;$('sliceNozzle').value='0.4';$('sliceMaterial').value='PLA';$('realSliceSupports').value='0';load({params:['box',10,10,10,0]},'PROVA-CUB10','test');};
+$('realSliceTest').onclick=()=>{if(remoteController)return;$('sliceNozzle').value='0.4';$('sliceMaterial').value='PLA';$('realSliceSupports').value='0';$('realSliceDensity').value='standard';load({params:['box',10,10,10,0]},'PROVA-CUB10','test');};
 $('realSliceReviewed').onchange=()=>{$('realSliceDownload').disabled=!remoteFile||!$('realSliceReviewed').checked||remoteController!==null;};
 $('realSliceDownload').onclick=()=>{if(remoteFile&&$('realSliceReviewed').checked)download(remoteFile,'-K2-SE-'+realSettings().material+'.gcode');};
 $('realSliceSim').onclick=()=>{if(!remoteFile)return;window.PrintLabScreens?.open('home','printerDashboard');document.dispatchEvent(new CustomEvent('printlab:simulate-gcode',{detail:remoteFile}));document.dispatchEvent(new CustomEvent('printlab:review-gcode',{detail:remoteFile}));};

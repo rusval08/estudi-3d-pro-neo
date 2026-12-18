@@ -7,7 +7,7 @@ const cube=M.binarySTL(M.makeMesh('box',10,10,10));
 const meta=S.inspect(S.parse(cube));
 const good={nozzle:0.4,material:'PLA',confirmed:true};
 assert.equal(R.binarySTL(cube,S.parse),cube);
-assert.equal(R.eligibility(meta,good),'');
+assert.equal(R.eligibility(meta,good),'');assert.equal(R.eligibility(meta,{...good,material:'PETG_SOLID'}),'');
 assert.ok(R.eligibility(meta,{...good,nozzle:0.6}));
 assert.ok(R.eligibility(meta,{...good,material:'TPU'}));
 assert.ok(R.eligibility(meta,{...good,confirmed:false}));
@@ -25,4 +25,4 @@ assert.throws(()=>R.checkText(new TextEncoder().encode(sample.replace('END_PRINT
 assert.throws(()=>R.checkText(new TextEncoder().encode(sample.replace('EXTRUDER_TEMP=210','EXTRUDER_TEMP={temp}')).buffer));
 assert.throws(()=>R.verifySimulation({...parsed,outside:1}));
 assert.throws(()=>R.verifySimulation({...parsed,unsupported:['G38']}));
-(async()=>{let calls=[];global.fetch=async(url,opts)=>{calls.push(url);if(url.endsWith('/health'))return new Response(JSON.stringify({ready:true,profile:'K2 SE 0.4 nozzle',materials:['PLA','PETG'],maxStlBytes:17500084}));assert.match(url,/\/slice\?material=PLA&support=1$/);assert.equal(opts.method,'POST');assert.equal(opts.body,cube);return new Response(raw);};assert.deepEqual(await R.generate(cube,{material:'PLA',support:true}),raw);assert.equal(calls.length,2);console.log('PASS profile gate, binary STL, G-code integrity, trajectory checks and existing-service contract');})().catch(e=>{console.error(e);process.exitCode=1;});
+(async()=>{let calls=[];global.fetch=async(url,opts)=>{calls.push(url);if(url.endsWith('/health'))return new Response(JSON.stringify({ready:true,profile:'Creality Print v7.3.0 / K2 SE 0.4 nozzle',materials:['PLA','PETG'],maxStlBytes:17500084}));assert.match(url,/\/slice\?material=PLA&support=1$/);assert.equal(opts.method,'POST');assert.equal(opts.body,cube);return new Response(raw);};assert.deepEqual(await R.generate(cube,{material:'PLA',support:true}),raw);assert.equal(calls.length,2);console.log('PASS profile gate, binary STL, G-code integrity, trajectory checks and existing-service contract');})().catch(e=>{console.error(e);process.exitCode=1;});
