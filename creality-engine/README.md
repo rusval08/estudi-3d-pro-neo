@@ -1,0 +1,5 @@
+# Motor Creality Print independent de PrintLab Pro
+
+Aquest servei executa la distribució oficial sense canvis de Creality Print v7.3.0.6157 per Linux x86_64. El paquet AppImage es descarrega de la [publicació oficial](https://github.com/CrealityOfficial/CrealityPrint/releases/tag/v7.3.0), amb SHA-256 fixat al Dockerfile. [Codi font i llicència AGPL-3.0 del motor](https://github.com/CrealityOfficial/CrealityPrint/tree/v7.3.0). Els perfils de màquina, procés i filament procedeixen de resources/profiles/Creality de la mateixa etiqueta; s'han combinat amb les seves cadenes d'herència, mantenint les dades originals. Només s'apliquen les opcions de procés suports i SOLID quan es demanen; no es modifiquen les macros, temperatures o límits de la màquina.
+
+El servidor accepta STL binari; els fitxers temporals s'esborren. No contacta amb la impressora física ni amb altres serveis. Només es publica la disponibilitat de perfils que han superat les proves digitals amb el motor oficial. Quota i recursos del pla gratuït poden limitar peces denses. El codi del servei i la configuració són disponibles en aquest repositori. No garanteix la seguretat d'una impressió física.
