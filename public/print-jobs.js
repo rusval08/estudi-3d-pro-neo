@@ -16,8 +16,18 @@ async function thumbnail(r){
   ctx.putImageData(new ImageData(pixels,w,h),0,0);return c.toDataURL('image/png');
  }catch(e){return null;}finally{worker?.terminate();}
 }
+let rebuilding=false;
+async function rebuildThumbnails(){
+ if(rebuilding)return;rebuilding=true;
+ try{for(const j of catalog.filter(j=>!j.archived&&j.thumbnailVersion!==2)){
+  let worker;try{
+   const r=await new Promise((resolve,reject)=>{worker=new Worker(new URL('gcode-sim-worker.js',document.baseURI));const timeout=setTimeout(()=>reject(Error('Temps esgotat')),60000);worker.onmessage=({data})=>{clearTimeout(timeout);data.result?resolve(data.result):reject(Error(data.error));};worker.onerror=e=>{clearTimeout(timeout);reject(e);};worker.postMessage({file:j.file});});
+   const image=await thumbnail(r);if(image){await change(j.id,old=>({...old,thumbnail:image,thumbnailVersion:2}));await refresh();}
+  }catch(e){console.warn('Miniatura 3D:',e);}finally{worker?.terminate();}
+ }}finally{rebuilding=false;}
+}
 function openJob(j){const file=new File([j.file],j.name,{type:'text/plain'});document.dispatchEvent(new CustomEvent('printlab:simulate-gcode',{detail:file}));document.dispatchEvent(new CustomEvent('printlab:review-gcode',{detail:file}));window.PrintLabScreens?.open('home','printerDashboard');}
-function renderHomeJobs(){const recent=$('homeRecent');if(!recent)return;let host=$('homeGcodePieces');if(!host){host=document.createElement('div');host.id='homeGcodePieces';host.className='home-recent';recent.after(host);}host.replaceChildren();for(const j of catalog.filter(j=>!j.archived)){const b=document.createElement('button');b.type='button';b.className='recent-piece';b.onclick=()=>openJob(j);if(j.thumbnail){const img=document.createElement('img');img.src=j.thumbnail;img.alt='Vista de '+j.name;img.style.cssText='width:100%;max-width:240px;display:block;border-radius:8px';b.append(img);}const name=document.createElement('strong');name.textContent=j.name.replace(/\\.gcode$/i,'');b.append(name);host.append(b);}}
+function renderHomeJobs(){const recent=$('homeRecent');if(!recent)return;let host=$('homeGcodePieces');if(!host){host=document.createElement('div');host.id='homeGcodePieces';host.className='home-recent';recent.after(host);}host.replaceChildren();for(const j of catalog.filter(j=>!j.archived)){const b=document.createElement('button');b.type='button';b.className='recent-piece';b.onclick=()=>openJob(j);if(j.thumbnail&&j.thumbnailVersion===2){const img=document.createElement('img');img.src=j.thumbnail;img.alt='Vista de '+j.name;img.style.cssText='width:100%;max-width:240px;display:block;border-radius:8px';b.append(img);}const name=document.createElement('strong');name.textContent=j.name.replace(/\.gcode$/i,'');b.append(name);host.append(b);}}
 function render(){renderHomeJobs();
  const list=$('jobList'),q=$('jobSearch').value.toLocaleLowerCase('ca').trim(),archive=$('jobArchived').checked;list.replaceChildren();
  if(catalog.length){const clear=document.createElement('button');clear.type='button';clear.textContent='Eliminar tot l’historial de G-code';clear.onclick=async()=>{if(!confirm('Eliminar definitivament tots els G-code desats?'))return;try{await transaction('readwrite',(s,ok)=>{s.clear();ok(true);});await refresh();status('Historial eliminat.');}catch(e){status(e.message);}};list.append(clear);}
@@ -38,10 +48,10 @@ function change(id,fn){return transaction('readwrite',(s,ok,fail)=>{const r=s.ge
 async function save(file,r){
  if(!file?.size||file.size>30*1024*1024)return;
  const image=await thumbnail(r);const hash=await crypto.subtle.digest('SHA-256',await PrintLabFiles.read(file)),id=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
- await transaction('readwrite',(s,ok,fail)=>{const req=s.getAll();req.onsuccess=()=>{const all=req.result,old=all.find(j=>j.id===id);if(!old&&(all.length>=MAX_FILES||all.reduce((n,j)=>n+j.bytes,0)+file.size>MAX_BYTES))return fail(Error('Historial ple: descarrega els fitxers i elimina els que ja no necessitis. La simulació segueix disponible.'));s.put({id,name:file.name,file,thumbnail:image||old?.thumbnail,bytes:file.size,updated:Date.now(),seconds:r.seconds,layers:r.layers,material:r.material,archived:old?.archived||false});ok(true);};});
+ await transaction('readwrite',(s,ok,fail)=>{const req=s.getAll();req.onsuccess=()=>{const all=req.result,old=all.find(j=>j.id===id);if(!old&&(all.length>=MAX_FILES||all.reduce((n,j)=>n+j.bytes,0)+file.size>MAX_BYTES))return fail(Error('Historial ple: descarrega els fitxers i elimina els que ja no necessitis. La simulació segueix disponible.'));s.put({id,name:file.name,file,thumbnail:image||old?.thumbnail,thumbnailVersion:image?2:old?.thumbnailVersion,bytes:file.size,updated:Date.now(),seconds:r.seconds,layers:r.layers,material:r.material,archived:old?.archived||false});ok(true);};});
  await refresh();status('G-code desat al dispositiu. Conserva una còpia externa dels fitxers importants.');
 }
 $('jobSearch').addEventListener('input',render);$('jobArchived').addEventListener('change',render);
 window.PrintLabJobs={save:(file,r)=>save(file,r).catch(e=>status('No s’ha desat l’historial: '+e.message))};
-refresh().catch(e=>status('Historial local no disponible: '+e.message));
+refresh().then(rebuildThumbnails).catch(e=>status('Historial local no disponible: '+e.message));
 })();
