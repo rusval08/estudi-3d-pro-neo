@@ -9,6 +9,7 @@ function clock(seconds){if(!Number.isFinite(seconds)||seconds<0)return '—';con
 async function refresh(){catalog=await transaction('readonly',(s,ok)=>{const r=s.getAll();r.onsuccess=()=>ok(r.result);});catalog.sort((a,b)=>b.updated-a.updated);render();}
 function render(){
  const list=$('jobList'),q=$('jobSearch').value.toLocaleLowerCase('ca').trim(),archive=$('jobArchived').checked;list.replaceChildren();
+ if(catalog.length){const clear=document.createElement('button');clear.type='button';clear.textContent='Eliminar tot l’historial de G-code';clear.onclick=async()=>{if(!confirm('Eliminar definitivament tots els G-code desats?'))return;try{await transaction('readwrite',(s,ok)=>{s.clear();ok(true);});await refresh();status('Historial eliminat.');}catch(e){status(e.message);}};list.append(clear);}
  const rows=catalog.filter(j=>Boolean(j.archived)===archive&&j.name.toLocaleLowerCase('ca').includes(q));
  $('jobCount').textContent=catalog.length+' fitxers · '+(catalog.reduce((n,j)=>n+j.bytes,0)/1048576).toFixed(1)+' / 80 MB';
  if(!rows.length){const p=document.createElement('p');p.className='muted';p.textContent=archive?'No hi ha fitxers arxivats.':'No hi ha G-code desat en aquesta vista.';list.append(p);}
