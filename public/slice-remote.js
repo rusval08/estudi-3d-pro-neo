@@ -1,7 +1,7 @@
-/* PrintLab Pro: client for the existing K2 SE slicing service. Never sends commands to a printer. */
+/* PrintLab Pro: client for the independent K2 SE slicing service. Never sends commands to a printer. */
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.PrintLabRemote=api;})(typeof self!=='undefined'?self:globalThis,function(){
 'use strict';
-const BASE='https://printlab-pro-creality-connector.onrender.com',MB=1024*1024,MAX_OUTPUT=30*MB;
+const BASE='https://printlab-pro-creality-engine.onrender.com',MB=1024*1024,MAX_OUTPUT=30*MB;
 const jobId=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 function binarySTL(buffer,parse){
  const dv=new DataView(buffer);
@@ -31,13 +31,13 @@ async function json(response){const j=await response.json().catch(()=>({}));if(!
 function checkedRaw(raw){if(!(raw instanceof ArrayBuffer)||raw.byteLength<1000||raw.byteLength>MAX_OUTPUT)throw Error('G-code buit, incomplet o superior a 30 MB.');return raw;}
 async function generate(bytes,{material,support,signal,notify=()=>{}}={}){
  if(!['PLA','PETG','PLA_SOLID','PETG_SOLID'].includes(material)||!(bytes instanceof ArrayBuffer))throw Error('Configuració de laminació no vàlida.');
- notify('Connectant al laminador K2 SE (el servidor pot estar adormit)…');
- let h;for(let attempt=0;attempt<3;attempt++){try{h=await json(await fetchBound(BASE+'/health',{},170000,signal));if(h.ready)break;throw Error('El motor encara s’està iniciant.');}catch(e){if(signal?.aborted||attempt===2)throw e;notify('El connector o el motor s’està iniciant. Reintentant…');await sleep(3000,signal);}}
+ notify('Connectant al motor Creality Print K2 SE (el servidor pot estar adormit)…');
+ let h;for(let attempt=0;attempt<45;attempt++){try{h=await json(await fetchBound(BASE+'/health',{},170000,signal));}catch(e){if(signal?.aborted||attempt===44)throw e;notify('El motor s’està iniciant. Reintentant…');await sleep(3000,signal);continue;}if(h.ready)break;if(String(h.state).startsWith('Motor no disponible'))throw Error(h.state);if(attempt===44)throw Error(h.state||'El motor encara s’està iniciant.');notify(h.state||'El motor s’està iniciant…');await sleep(3000,signal);}
  if(!h.ready||!h.materials?.includes(material)||!String(h.profile).includes('Creality Print')||!String(h.profile).includes('K2 SE 0.4 nozzle'))throw Error('El perfil K2 SE de 0,4 mm no està disponible.');
  if(bytes.byteLength>(h.maxStlBytes||17500084))throw Error('L’STL supera el límit del motor. Redueix-ne la complexitat.');
  const q='?'+new URLSearchParams({material,support:support?'1':'0'}),post={method:'POST',headers:{'Content-Type':'application/octet-stream'}};
- // The existing application verifies this synchronous route with a digital cube.
- if(bytes.byteLength<=MB||!h.jobs){
+ // Prefer asynchronous verified jobs when the independent engine advertises them.
+ if(!h.jobs){
   notify('Laminant amb el perfil K2 SE · '+material+'…');
   const r=await fetchBound(BASE+'/slice'+q,{...post,body:bytes},150000,signal);
   if(!r.ok)await json(r);return checkedRaw(await r.arrayBuffer());
