@@ -1,5 +1,23 @@
+
+// ECLIPSI LUX: continuous curved shell, prototype for visual review.
+function eclipsiMesh(x=70,y=120,z=80){
+ const faces=[],N=128,M=64, rings=[];
+ // Closed elliptical cross sections swept along a crescent centreline.
+ const pts=[[ -48,3],[ -5,3],[48,3],[55,24],[56,56],[39,76],[18,77],[3,52],[-17,18],[-34,8]];
+ const bez=(a,b,c,d,t)=> (1-t)**3*a+3*(1-t)**2*t*b+3*(1-t)*t*t*c+t**3*d;
+ function center(t){let k=Math.min(2,Math.floor(t*3)),u=t*3-k;return [0,1].map(j=>bez(pts[k*3][j],pts[k*3+1][j],pts[k*3+2][j],pts[k*3+3][j],u));}
+ for(let i=0;i<=N;i++){let t=i/N,c=center(t),a=center(Math.max(0,t-.00001)),b=center(Math.min(1,t+.00001)),dy=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dy,dz),w=35*(.55+.45*Math.sin(Math.PI*t)),h=2.5;
+ rings.push(Array.from({length:M},(_,j)=>{let q=2*Math.PI*j/M;return [w*Math.cos(q)*x/70,(c[0]-dz/l*h*Math.sin(q))*y/120,(c[1]+dy/l*h*Math.sin(q))*z/80];}));}
+ for(let i=0;i<N;i++)for(let j=0;j<M;j++){let k=(j+1)%M;faces.push([rings[i][j],rings[i+1][j],rings[i+1][k]],[rings[i][j],rings[i+1][k],rings[i][k]]);}
+ for(let j=1;j<M-1;j++){faces.push([rings[0][0],rings[0][j],rings[0][j+1]],[rings[N][0],rings[N][j+1],rings[N][j]]);}
+ let min=Math.min(...rings.flat().map(p=>p[2]));for(const ring of rings)for(const p of ring)p[2]-=min;
+ if(meshStats(faces).volume<0)for(const f of faces)[f[1],f[2]]=[f[2],f[1]];
+ return faces;
+}
+
 function makeMesh(shape,x,y,z,hole=10,segments=64){
   if(![x,y,z].every(v=>Number.isFinite(v)&&v>=1&&v<=200))throw Error("Dimensions entre 1 i 200 mm");
+  if(shape==="eclipsi")return eclipsiMesh(x,y,z);
   if(!["box","cylinder","ring"].includes(shape))throw Error("Forma desconeguda");
   if(shape==="ring"&&(!Number.isFinite(hole)||hole<1||hole>=x-2||hole>=y-2))throw Error("El forat ha de deixar almenys 1 mm de paret");
   if(!Number.isInteger(segments)||segments<12||segments>128)throw Error("Segments no vàlids");
@@ -50,5 +68,7 @@ function showParam(){if(!mesh)return;$('paramMeshViewer').hidden=false;const vie
 $('paramMeshPreview').onclick=showParam;
 for(const id of ['shape','modelX','modelY','modelZ','modelHole'])$(id).addEventListener('input',refresh);
 $('exportModel').addEventListener('click',()=>{if(!mesh)return;const url=URL.createObjectURL(new Blob([binarySTL(mesh)],{type:'model/stl'}));const a=document.createElement('a');a.href=url;a.download='printlab-'+$('shape').value+'.stl';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);});
+const opt=document.createElement('option');opt.value='eclipsi';opt.textContent='ECLIPSI LUX · prototip lunar';$('shape').appendChild(opt);
+$('shape').addEventListener('change',()=>{if($('shape').value==='eclipsi'){for(const [id,v] of [['modelX',70],['modelY',120],['modelZ',80]])$(id).value=v;$('projectName').value='ECLIPSI LUX';$('paramMeshMaterial').value='copper';$('paramMeshMaterial').dispatchEvent(new Event('change'));refresh();showParam();}});
 refresh();
 })();
