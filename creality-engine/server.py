@@ -86,7 +86,7 @@ def slice_stl(data, material, support):
         profile["enable_support"]="1" if support else "0"
         if material.endswith("_SOLID"): profile["sparse_infill_density"]="100%"
         process=work/"process.json";process.write_text(json.dumps(profile))
-        cmd=["xvfb-run","-a",EXECUTABLE,"--cli","--slice","0","--outputdir",str(out),"--load_settings",str(machine)+";"+str(process),"--load_filaments",str(filament),str(model)]
+        cmd=["xvfb-run","-a",EXECUTABLE,"--cli","--slice","0","--need-gcode-file","--outputdir",str(out),"--load-settings",str(machine)+";"+str(process),"--load-filaments",str(filament),str(model)]
         log=work/"cli.log"
         with log.open("wb") as stream:
             subprocess.run(cmd,stdout=stream,stderr=subprocess.STDOUT,timeout=240,check=False,cwd=work)
