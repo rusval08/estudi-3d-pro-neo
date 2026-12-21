@@ -1,7 +1,7 @@
 /* PrintLab Pro: client for the independent K2 SE slicing service. Never sends commands to a printer. */
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.PrintLabRemote=api;})(typeof self!=='undefined'?self:globalThis,function(){
 'use strict';
-const BASE='https://printlab-pro-creality-engine.onrender.com',MB=1024*1024,MAX_OUTPUT=30*MB;
+const BASE='https://printlab-pro-creality-engine.onrender.com',MB=1024*1024,MAX_OUTPUT=50*MB;
 const jobId=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 function binarySTL(buffer,parse){
  const dv=new DataView(buffer);
@@ -28,7 +28,7 @@ async function fetchBound(url,opts={},ms=95000,signal){
  finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}
 }
 async function json(response){const j=await response.json().catch(()=>({}));if(!response.ok)throw Error(j.error||'Error HTTP '+response.status);return j;}
-function checkedRaw(raw){if(!(raw instanceof ArrayBuffer)||raw.byteLength<1000||raw.byteLength>MAX_OUTPUT)throw Error('G-code buit, incomplet o superior a 30 MB.');return raw;}
+function checkedRaw(raw){if(!(raw instanceof ArrayBuffer)||raw.byteLength<1000||raw.byteLength>MAX_OUTPUT)throw Error('G-code buit, incomplet o superior a 50 MB.');return raw;}
 async function generate(bytes,{material,support,signal,notify=()=>{}}={}){
  if(!['PLA','PETG','PLA_SOLID','PETG_SOLID'].includes(material)||!(bytes instanceof ArrayBuffer))throw Error('Configuració de laminació no vàlida.');
  notify('Connectant al motor Creality Print K2 SE (el servidor pot estar adormit)…');
