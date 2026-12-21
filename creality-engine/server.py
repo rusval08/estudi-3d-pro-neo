@@ -183,7 +183,7 @@ class Handler(BaseHTTPRequestHandler):
             if m[2]:
                 if j["state"]!="ready": return self.error(409,"G-code encara no preparat.")
                 data=j["raw"];mime="application/octet-stream"
-            else: data={k:v for k,v in j.items() if k not in ("raw","updated")};mime="application/json"
+            else: data={k:v for k,v in j.items() if k not in ("raw","updated","fingerprint")};mime="application/json"
         return self.reply(200,data,mime)
     def do_POST(self):
         if not self.allowed(): return self.error(403,"Origen no autoritzat.")
@@ -202,17 +202,31 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200,g,"application/octet-stream")
             except Exception as e:return self.error(422,str(e)[:280])
             finally:SLOT.release()
-        with LOCK:
-            prune()
-            if sum(j["state"] in {"queued","slicing"} for j in JOBS.values())>=2:return self.error(429,"Laminador ocupat; torna-ho a provar.")
-            token=secrets.token_hex(32);JOBS[token]={"state":"queued","updated":time.time()}
         try:
             self.connection.settimeout(60);data=self.rfile.read(size);check_stl(data)
-            threading.Thread(target=job_run,args=(token,data,material,support),daemon=True).start()
-            return self.reply(202,{"job":token,"state":"queued"})
         except Exception as e:
-            with LOCK:JOBS.pop(token,None)
             return self.error(422,str(e)[:280])
+        # Do not delete an accepted job if its HTTP response is interrupted.
+        # A retry of the same model/options shares the existing calculation.
+        import hashlib
+        fingerprint=hashlib.sha256(data).hexdigest()+":"+material+":"+str(support)
+        with LOCK:
+            prune()
+            existing=next((t for t,j in JOBS.items() if j.get("fingerprint")==fingerprint and j["state"] in {"queued","slicing","ready"}),None)
+            if existing:
+                token=existing
+                state=JOBS[token]["state"]
+            else:
+                if any(j["state"] in {"queued","slicing"} for j in JOBS.values()):
+                    return self.error(429,"Laminador ocupat; torna-ho a provar.")
+                token=secrets.token_hex(32)
+                JOBS[token]={"state":"queued","updated":time.time(),"fingerprint":fingerprint}
+                state="queued"
+                threading.Thread(target=job_run,args=(token,data,material,support),daemon=True).start()
+        try:
+            return self.reply(202,{"job":token,"state":state})
+        except (BrokenPipeError,ConnectionResetError):
+            print("Job accepted; client disconnected before response",flush=True)
     def log_message(self,fmt,*args): print(self.command,urlsplit(self.path).path.split("/")[1:2],args[1] if len(args)>1 else "",flush=True)
 
 if __name__=="__main__":
