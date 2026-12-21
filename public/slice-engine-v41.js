@@ -55,12 +55,12 @@ async function generate(bytes,{material,support,signal,notify=()=>{}}={}){
   }
  }else job=(await json(await fetchBound(BASE+'/jobs'+q,{...post,body:bytes},240000,signal))).job;
  if(!jobId(job))throw Error('No s’ha rebut un treball de laminació vàlid.');
- const url=BASE+'/jobs/'+job,end=Date.now()+15*60*1000;
+ const url=BASE+'/jobs/'+job,end=Date.now()+30*60*1000;
  while(Date.now()<end){
   if(signal?.aborted)throw Error('Seguiment aturat.');
-  const j=await json(await fetchBound(url,{},20000,signal));if(j.state==='error')throw Error(j.error||'Error del laminador.');
+  let j;try{j=await json(await fetchBound(url,{},60000,signal));}catch(e){if(signal?.aborted||!e.message.startsWith('No hi ha connexió'))throw e;notify('Connexió temporalment interrompuda. Recuperant el mateix treball…');await sleep(5000,signal);continue;}if(j.state==='error')throw Error(j.error||'Error del laminador.');
   if(j.state==='ready'){
-   const r=await fetchBound(url+'/file',{},180000,signal);if(!r.ok)await json(r);const raw=checkedRaw(await r.arrayBuffer());
+   let raw;for(let attempt=0;attempt<4;attempt++){try{const r=await fetchBound(url+'/file',{},180000,signal);if(!r.ok)await json(r);raw=checkedRaw(await r.arrayBuffer());break;}catch(e){if(signal?.aborted||attempt===3)throw e;notify('Recuperant la descàrrega del G-code…');await sleep(3000,signal);}}
    if(raw.byteLength!==j.size)throw Error('Descàrrega incompleta.');
    if(globalThis.crypto?.subtle&&j.sha256){const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',raw)),x=>x.toString(16).padStart(2,'0')).join('');if(hash!==j.sha256)throw Error('La integritat de la descàrrega no coincideix.');}
    return raw;
