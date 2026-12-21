@@ -17,3 +17,5 @@ assert.ok(result.fragments>3000);assert.equal(result.pixels[(140*280+140)*4+3],0
 const box=M.prepare(S.parse(B.binarySTL(B.makeMesh('box',40,40,5))));
 const solid=Soft.render(box,top,280,280,[.87,.91,.94]);assert.equal(solid.pixels[(140*280+140)*4+3],255,'solid top is visible');
 const grid=new Float32Array(240*160).fill(4),big=CAD.mesh(grid,240,160,.25,.25),bigMesh=M.prepare(S.parse(big.buffer));const t=Date.now();const bigRaster=Soft.render(bigMesh,M.camera(-.86,.72,1,1.4),650,450,[.87,.91,.94]);assert.ok(bigRaster.fragments>10000);console.log('PASS software rendering with depth buffer and hole; '+big.triangles+' triangles in '+(Date.now()-t)+'ms.');
+
+const black=Soft.render(box,M.camera(-.86,.72,1,1),280,280,[28/255,30/255,32/255],true);let lit=0,sum=0;for(let i=0;i<black.pixels.length;i+=4){if(black.pixels[i+3]){lit++;sum+=black.pixels[i]+black.pixels[i+1]+black.pixels[i+2];}}assert.ok(lit>1000&&sum/lit>90,'black PLA is lifted off the backdrop, mean RGB sum '+(sum/lit).toFixed(1));console.log('PASS black PLA fill/rim lift in software renderer.');
