@@ -1,5 +1,8 @@
 /* Local WebGL 2 studio: rounded geometry, material-specific illumination, soft shadow map,
- * epoxy grain and continuous G-code deposition. No image projection or remote dependencies. */
+ * epoxy grain and continuous G-code deposition. Deposited filament (any chosen colour)
+ * is shaded as printed PLA: volumetric bead, layer grooves, specular sheen and rim light,
+ * so dark colours such as black PLA stay readable against the dark bed.
+ * No image projection or remote dependencies. */
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.PrintLabStudioGL=api;})(typeof self!=='undefined'?self:globalThis,function(){
 'use strict';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -26,12 +29,12 @@ uniform mat4 uMatrix,uLight;uniform vec3 uFilament,uEye;uniform float uOffset,uF
 out vec3 vPos,vNormal,vColor;out vec4 vShadow;flat out float vKind;out float vAcross;flat out vec3 vSide,vFacing;
 void main(){vec3 b=mix(aA,aB,gl_InstanceID==uLast?uFraction:1.);vec3 delta=b-aA;vec3 d=length(delta)>0.00001?normalize(delta):vec3(1.,0.,0.);
 vec3 f=uEye-d*dot(uEye,d);if(length(f)<.0001)f=cross(d,abs(d.z)>.9?vec3(0.,1.,0.):vec3(0.,0.,1.));f=normalize(f);vec3 side=normalize(cross(d,f));
-float r=max(aR,uPixelRadius);vAcross=aRing.x;vSide=side;vFacing=f;vNormal=f;
+float r=max(aR*1.12,uPixelRadius);vAcross=aRing.x;vSide=side;vFacing=f;vNormal=f;
 vPos=mix(aA,b,aRing.z)+side*aRing.x*r+d*(aRing.z*2.-1.)*r*.36+vec3(0.,0.,uOffset);
 vColor=uFilament;vKind=uOpacity<.999?8.:6.;vShadow=uLight*vec4(vPos,1.);gl_Position=uMatrix*vec4(vPos,1.);}`;
 const fs=vhead+`
 in vec3 vPos,vNormal,vColor;in vec4 vShadow;flat in float vKind;in float vAcross;flat in vec3 vSide,vFacing;out vec4 outColor;
-uniform vec3 uEye;uniform sampler2D uShadow;uniform float uTexel,uHasShadow,uOpacity;
+uniform vec3 uEye;uniform sampler2D uShadow;uniform float uTexel,uHasShadow,uOpacity,uLayerH,uZOffset;
 float hash(vec3 p){p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
 float shadow(vec3 n,vec3 key){
  if(uHasShadow<.5)return 1.;
@@ -56,12 +59,25 @@ void main(){
  }
  vec3 r=reflect(-uEye,n);
  float metal=vKind<.5?.7:vKind<1.5?.93:0.;
- float rough=vKind<.5?.33:vKind<1.5?.19:vKind<2.5?.64:vKind<3.5?.84:vKind<4.5?.12:.49;
+ bool bead=vKind>5.5&&vKind<6.5;
+ float rough=vKind<.5?.33:vKind<1.5?.19:vKind<2.5?.64:vKind<3.5?.84:vKind<4.5?.12:bead?.42:.49;
  vec3 base=pow(vColor,vec3(2.2));
  float grain=hash(floor(vPos*(vKind>2.5&&vKind<3.5?5.8:3.3)));
  float noise=(grain-.5)*(vKind>2.5&&vKind<3.5?.27:vKind<.5?.095:.035);
- if(vKind>5.5&&vKind<6.5)noise+=.035*sin(vPos.z*31.416)*(1.-abs(n.z));
  base*=1.+noise;
+ // Printed-PLA relief for every filament colour: a groove at each layer
+ // boundary (spacing = real layer height) and darker bead edges where
+ // neighbouring lines meet, so the part reads as stacked extrusions.
+ float darkBoost=0.;
+ if(bead){
+  float phase=fract((vPos.z-uZOffset)/max(uLayerH,.05));
+  float groove=.86+.14*(.5-.5*cos(phase*6.28318));
+  float across=abs(clamp(vAcross,-1.,1.));
+  float edgeShade=mix(1.,.70,smoothstep(.55,1.,across));
+  base*=groove*edgeShade;
+  float lum=dot(base,vec3(.2126,.7152,.0722));
+  darkBoost=clamp(1.-lum*6.,0.,1.);
+ }
  float sky=.26+.20*max(n.z,0.)+.06*max(n.x,0.);
  // Softboxes are extended highlights, not single point-light plastic shine.
  float broad=highlight(r,key,mix(4.,24.,1.-rough));
@@ -70,12 +86,14 @@ void main(){
  float stripl=highlight(r,normalize(vec3(-.45,-.75,.48)),mix(8.,65.,1.-rough));
  float f=pow(1.-clamp(dot(n,uEye),0.,1.),4.);
  float nl=max(dot(n,key),0.),nf=max(dot(n,fill),0.),nr=max(dot(n,rim),0.);
- vec3 f0=mix(vec3(.035),base,metal);
- vec3 ambient=base*sky*(1.-metal*.35);
+ vec3 f0=mix(vec3(.035),base,metal)+vec3(.045)*darkBoost;
+ vec3 ambient=base*sky*(1.-metal*.35)+darkBoost*vec3(.012,.013,.016)*(.35+.65*max(n.z,0.));
  vec3 diffuse=base*(1.-metal*.48)*(1.26*nl*sh+.40*nf+.25*nr);
- vec3 gloss=(f0+(1.-f0)*f*.25)*(1.22*broad*sh+.75*side+.58*edge+1.15*stripl*sh);
+ vec3 gloss=(f0+(1.-f0)*f*.25)*(1.22*broad*sh+.75*side+.58*edge+1.15*stripl*sh)*(1.+.9*darkBoost);
  // Warm studio main light, cool large rim, metallic creases and subtle grazing reflection.
  vec3 c=ambient+diffuse*vec3(1.05,1.01,.97)+gloss+vec3(.035,.045,.06)*f;
+ // Cool rim so dark filament separates from the dark bed and frame.
+ if(bead)c+=darkBoost*vec3(.045,.058,.078)*pow(1.-clamp(dot(n,uEye),0.,1.),3.)*(.35+.65*nr);
  if(vKind>3.5&&vKind<4.5)c=base*.42+vec3(.10,.12,.15)*(side*.33+broad*.46+f*.42);
  if(vKind>4.5&&vKind<5.5)c=base*(.65+.55*nl)+.012;
  c=c/(1.+c*.36);
@@ -84,7 +102,7 @@ void main(){
 const shadowFS=vhead+`void main(){}`;
 const decalVS=vhead+`layout(location=0)in vec3 aPosition;layout(location=1)in vec2 aUV;uniform mat4 uMatrix;out vec2 vUV;void main(){vUV=aUV;gl_Position=uMatrix*vec4(aPosition,1.);}`;
 const decalFS=vhead+`in vec2 vUV;uniform sampler2D uDecal;out vec4 outColor;void main(){vec4 c=texture(uDecal,vUV);if(c.a<.05)discard;outColor=c;}`;
-function program(gl,vs,fs){const p=gl.createProgram();for(const [kind,src] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const s=gl.createShader(kind);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const e=gl.getShaderInfoLog(s);gl.deleteShader(s);throw Error(e);}gl.attachShader(p,s);gl.deleteShader(s);}gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));const u={};for(const k of ['uMatrix','uLight','uEye','uShadow','uTexel','uHasShadow','uFilament','uOffset','uFraction','uPixelRadius','uOpacity','uLast','uDecal','uMotion'])u[k]=gl.getUniformLocation(p,k);return {p,u};}
+function program(gl,vs,fs){const p=gl.createProgram();for(const [kind,src] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const s=gl.createShader(kind);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const e=gl.getShaderInfoLog(s);gl.deleteShader(s);throw Error(e);}gl.attachShader(p,s);gl.deleteShader(s);}gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));const u={};for(const k of ['uMatrix','uLight','uEye','uShadow','uTexel','uHasShadow','uFilament','uOffset','uFraction','uPixelRadius','uOpacity','uLast','uDecal','uMotion','uLayerH','uZOffset'])u[k]=gl.getUniformLocation(p,k);return {p,u};}
 function material(col,C){
  if(col===C.screen)return 4;if(col===C.bed)return 3;if(col===C.white||col===C.warning||col===C.cyan)return 5;
  if(col===C.silver||col===C.gold||col===C.metal||col[0]>165&&col[0]<200&&col[1]>165)return 1;
@@ -102,14 +120,14 @@ function geometry(model,C){
  return new Float32Array(verts);
 }
 function deposited(result,auxiliary=false){
- if(!result)return {data:new Float32Array(0),indices:new Int32Array(0)};
+ if(!result)return {data:new Float32Array(0),indices:new Int32Array(0),layerH:.2};
  const d=result.data,s=14,capacity=(auxiliary?result.auxiliaryCount:result.partCount)??result.count,instances=new Float32Array(capacity*7),indices=new Int32Array(capacity);let count=0,lastLayer=-1,lastZ=0,layerH=.2;
  for(let i=0;i<result.count;i++){const o=i*s;if(!d[o+7])continue;const layer=d[o+8],height=d[o+5]-lastZ;if(layer!==lastLayer){if(height>=.06&&height<=.9)layerH=height;lastLayer=layer;lastZ=d[o+5];}
   if(Boolean(result.roles?.[i])!==auxiliary)continue;
   const dist=Math.hypot(d[o+3]-d[o],d[o+4]-d[o+1],d[o+5]-d[o+2]),feed=d[o+11]-(i?d[o-s+11]:0),r=feed>0&&dist>.0001?clamp(feed*Math.PI*.875*.875/dist/layerH/2,.08,.8):.235;
   instances.set(d.subarray(o,o+6),count*7);instances[count*7+6]=r;indices[count++]=i;
  }
- return {data:instances.subarray(0,count*7),indices:indices.subarray(0,count)};
+ return {data:instances.subarray(0,count*7),indices:indices.subarray(0,count),layerH};
 }
 function progress(indices,pos){if(!pos)return{count:0,fraction:1};let l=0,r=indices.length;while(l<r){const m=(l+r)>>>1;if(indices[m]<=pos.index)l=m+1;else r=m;}return{count:l,fraction:l&&indices[l-1]===pos.index?pos.f:1};}
 function ribbons(){return new Float32Array([-1,0,0,1,0,0,1,0,1,-1,0,0,1,0,1,-1,0,1]);}
@@ -136,13 +154,13 @@ class Studio{
   if(name==='screen'){x.strokeStyle='#8cce59';x.lineWidth=20;x.lineJoin='round';x.beginPath();x.moveTo(256,72);x.lineTo(152,252);x.lineTo(255,211);x.lineTo(355,252);x.closePath();x.stroke();x.fillStyle='#d9dbdc';x.font='italic bold 73px Arial';x.fillText('CREALITY',256,329,460);}
   const tex=g.createTexture();g.bindTexture(g.TEXTURE_2D,tex);g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL,true);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,c);g.generateMipmap(g.TEXTURE_2D);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);this.textures[name]=tex;
  }g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL,false);}
- update(result,pos,part){const g=this.gl;if(result!==this.previous){this.previous=result;this.pathInfo=deposited(result);this.auxInfo=deposited(result,true);g.bindBuffer(g.ARRAY_BUFFER,this.instanceBuffer);g.bufferData(g.ARRAY_BUFFER,this.pathInfo.data,g.STATIC_DRAW);g.bindBuffer(g.ARRAY_BUFFER,this.auxBuffer);g.bufferData(g.ARRAY_BUFFER,this.auxInfo.data,g.STATIC_DRAW);}
+ update(result,pos,part){const g=this.gl;if(result!==this.previous){this.previous=result;this.pathInfo=deposited(result);this.auxInfo=deposited(result,true);this.layerH=this.pathInfo.layerH||.2;g.bindBuffer(g.ARRAY_BUFFER,this.instanceBuffer);g.bufferData(g.ARRAY_BUFFER,this.pathInfo.data,g.STATIC_DRAW);g.bindBuffer(g.ARRAY_BUFFER,this.auxBuffer);g.bufferData(g.ARRAY_BUFFER,this.auxInfo.data,g.STATIC_DRAW);}
  if(part)return;this.motion=pos?[clamp(pos.x,0,220)-110,clamp(pos.y,0,215)-25,180-clamp(pos.z,0,245)]:[0,0,0];
  if(!this.currentModel){this.currentModel=this.S.machine();const a=geometry(this.currentModel,this.S.materials);this.modelCount=a.length/11;g.bindBuffer(g.ARRAY_BUFFER,this.model);g.bufferData(g.ARRAY_BUFFER,a,g.STATIC_DRAW);}
 
  }
- use(obj,mat,lm,eye){const g=this.gl;g.useProgram(obj.p);g.uniformMatrix4fv(obj.u.uMatrix,false,mat);g.uniformMatrix4fv(obj.u.uLight,false,lm);g.uniform3fv(obj.u.uEye,eye);g.uniform1i(obj.u.uShadow,0);g.uniform1f(obj.u.uTexel,1/this.size);g.uniform1f(obj.u.uHasShadow,this.hasShadow?1:0);g.uniform3fv(obj.u.uMotion,this.motion||[0,0,0]);}
- drawPath(obj,mat,lm,eye,prog,offset,filament,pixelRadius,auxiliary=false,opacity=1){if(!prog.count)return;const g=this.gl;this.use(obj,mat,lm,eye);g.uniform3fv(obj.u.uFilament,filament.map(n=>n/255));g.uniform1f(obj.u.uOffset,offset);g.uniform1f(obj.u.uFraction,prog.fraction);g.uniform1f(obj.u.uPixelRadius,pixelRadius);g.uniform1f(obj.u.uOpacity,opacity);g.uniform1i(obj.u.uLast,prog.count-1);g.bindVertexArray(auxiliary?this.auxVAO:this.pathVAO);g.drawArraysInstanced(g.TRIANGLES,0,6,prog.count);}
+ use(obj,mat,lm,eye){const g=this.gl;g.useProgram(obj.p);g.uniformMatrix4fv(obj.u.uMatrix,false,mat);g.uniformMatrix4fv(obj.u.uLight,false,lm);g.uniform3fv(obj.u.uEye,eye);g.uniform1i(obj.u.uShadow,0);g.uniform1f(obj.u.uTexel,1/this.size);g.uniform1f(obj.u.uHasShadow,this.hasShadow?1:0);g.uniform3fv(obj.u.uMotion,this.motion||[0,0,0]);g.uniform1f(obj.u.uLayerH,this.layerH||.2);}
+ drawPath(obj,mat,lm,eye,prog,offset,filament,pixelRadius,auxiliary=false,opacity=1){if(!prog.count)return;const g=this.gl;this.use(obj,mat,lm,eye);g.uniform3fv(obj.u.uFilament,filament.map(n=>n/255));g.uniform1f(obj.u.uOffset,offset);g.uniform1f(obj.u.uFraction,prog.fraction);g.uniform1f(obj.u.uPixelRadius,pixelRadius);g.uniform1f(obj.u.uOpacity,opacity);g.uniform1f(obj.u.uZOffset,offset);g.uniform1i(obj.u.uLast,prog.count-1);g.bindVertexArray(auxiliary?this.auxVAO:this.pathVAO);g.drawArraysInstanced(g.TRIANGLES,0,6,prog.count);}
  drawDecals(mat){const g=this.gl,p=this.decals;g.useProgram(p.p);g.uniformMatrix4fv(p.u.uMatrix,false,mat);g.uniform1i(p.u.uDecal,1);g.activeTexture(g.TEXTURE1);g.bindVertexArray(this.decalVAO);g.enable(g.BLEND);g.blendFunc(g.SRC_ALPHA,g.ONE_MINUS_SRC_ALPHA);g.depthMask(false);for(const d of this.currentModel?.decals||[]){const ps=d.points,uv=[[0,0],[1,0],[1,1],[0,1]],a=[];for(const i of [0,1,2,0,2,3])a.push(ps[i][0],ps[i][1],ps[i][2]+(d.group===1?this.motion[2]:0),...uv[i]);g.bindBuffer(g.ARRAY_BUFFER,this.decalBuffer);g.bufferData(g.ARRAY_BUFFER,new Float32Array(a),g.DYNAMIC_DRAW);g.bindTexture(g.TEXTURE_2D,this.textures[d.kind]);g.drawArrays(g.TRIANGLES,0,6);}g.depthMask(true);g.disable(g.BLEND);g.activeTexture(g.TEXTURE0);}
  render(result,pos,view,w,h,filament){const g=this.gl;if(g.isContextLost())throw Error('Context WebGL interromput');if(this.canvas.width!==w)this.canvas.width=w;if(this.canvas.height!==h)this.canvas.height=h;
  const part=Boolean(view.part&&result),cam=this.S.camera(view,w,h,result),extent=part?Math.hypot(...(result.partMax||result.max).map((x,i)=>x-(result.partMin||result.min)[i])):0,depth=Math.max(850,extent*2),mat=matrix(cam,w,h,depth);

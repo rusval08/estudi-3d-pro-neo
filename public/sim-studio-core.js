@@ -162,7 +162,7 @@ function decalTexture(name){
  const tex={w,h,data:x.getImageData(0,0,w,h).data};decalCache.set(name,tex);return tex;
  }catch{return null;}
 }
-function render(result,pos,view,w,h,filament=[67,195,220]){
+function render(result,pos,view,w,h,filament=[28,30,32]){
  const pixels=new Uint8ClampedArray(w*h*4),depth=new Float32Array(w*h),ghostMask=new Uint8Array(w*h);depth.fill(Infinity);const cam=camera(view,w,h,result),P=cam.project,scale=cam.scale;
  const shade=(color,l)=>color.map(v=>clamp(Math.round(v*l),0,255));
  function dot(ix,iy,z,color,ghost=false){if(ix<0||ix>=w||iy<0||iy>=h)return;const k=iy*w+ix;if(z>=depth[k])return;const o=k*4;
@@ -191,23 +191,35 @@ function render(result,pos,view,w,h,filament=[67,195,220]){
    pixels[o+3]=255;depth[k]=z;
   }}
  }
- function segment(a,b,col,r,bead=false,ghost=false){
+ function segment(a,b,col,r,bead=false,ghost=false,layerH=.2){
   const p=P(a[0],a[1],a[2]),q=P(b[0],b[1],b[2]),dx=q[0]-p[0],dy=q[1]-p[1],dz=q[2]-p[2],rad=clamp(r*scale,bead?.67:.4,bead?6:9);
   if(Math.max(p[0],q[0])+rad<0||Math.min(p[0],q[0])-rad>=w||Math.max(p[1],q[1])+rad<0||Math.min(p[1],q[1])-rad>=h)return;
   // Clip extremely long out-of-range moves to avoid unbounded loops.
   let lo=0,hi=1;for(const [v,d,min,max] of [[p[0],dx,-rad,w+rad],[p[1],dy,-rad,h+rad]]){if(!d){if(v<min||v>max)return;}else{const t0=(min-v)/d,t1=(max-v)/d;lo=Math.max(lo,Math.min(t0,t1));hi=Math.min(hi,Math.max(t0,t1));}}if(lo>hi)return;
   const n=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))*(hi-lo))),rr=rad*rad;
   let intensity=1;if(bead&&!ghost){const v=b.map((v,i)=>v-a[i]),len=Math.hypot(...v)||1,d=v.map(x=>x/len),tow=cam.toward,k=dot3(d,tow),face=unit3(tow.map((x,i)=>x-k*d[i])),key=unit3([-.43,-.56,.74]);const l=L(...a.map((x,i)=>(x+b[i])/2)),ix=Math.round(l[0]),iy=Math.round(l[1]);const sh=ix>=0&&ix<shadowSize&&iy>=0&&iy<shadowSize&&l[2]-1.7>shadowMap[iy*shadowSize+ix] ? .60 : 1;intensity=.52+.50*Math.max(0,dot3(face,key))*sh+.14*Math.max(0,face[2]);}
-  const light=bead&&!ghost?shade(col,Math.min(1.13,intensity*1.14)):col,dark=bead&&!ghost?shade(col,intensity*.67):col;
-  if(rad<1){for(let j=0;j<=n;j++){const t=lo+(hi-lo)*j/n;dot(Math.round(p[0]+dx*t),Math.round(p[1]+dy*t),p[2]+dz*t-r*.15,light,ghost);}return;}
-  for(let j=0;j<=n;j++){const t=lo+(hi-lo)*j/n,xx=p[0]+dx*t,yy=p[1]+dy*t,z=p[2]+dz*t;for(let iy=Math.floor(yy-rad);iy<=yy+rad;iy++)for(let ix=Math.floor(xx-rad);ix<=xx+rad;ix++){const d=(ix-xx)**2+(iy-yy)**2;if(d<=rr)dot(ix,iy,z-Math.sqrt(rr-d)/scale,bead&&iy>yy+.2?dark:light,ghost);}}
+  // Printed-PLA bead for any chosen colour: cylindrical crown highlight,
+  // darker meeting edges and a groove at each layer boundary. Dark filament
+  // gets a neutral specular lift so black PLA reads against the dark bed.
+  const darkness=bead?Math.max(0,1-(col[0]+col[1]+col[2])/420):0;
+  const lift=Math.round(46*darkness);
+  const light=bead&&!ghost?shade(col,Math.min(1.13,intensity*1.14)).map(v=>Math.min(255,v+lift)):col;
+  const phase=((a[2]+b[2])/2)/Math.max(layerH,.05);
+  const layerShade=bead?.88+.12*(.5-.5*Math.cos(phase*Math.PI*2)):1;
+  const beadCol=[0,0,0];
+  if(rad<.55){for(let j=0;j<=n;j++){const t=lo+(hi-lo)*j/n;dot(Math.round(p[0]+dx*t),Math.round(p[1]+dy*t),p[2]+dz*t-r*.15,light,ghost);}return;}
+  for(let j=0;j<=n;j++){const t=lo+(hi-lo)*j/n,xx=p[0]+dx*t,yy=p[1]+dy*t,z=p[2]+dz*t;for(let iy=Math.floor(yy-rad);iy<=yy+rad;iy++)for(let ix=Math.floor(xx-rad);ix<=xx+rad;ix++){const d=(ix-xx)**2+(iy-yy)**2;if(d>rr)continue;let c=light;
+   if(bead&&!ghost){const across=(iy-yy)/rad,crown=Math.max(0,1-Math.abs(across+.45)/.38),edge=Math.max(0,(Math.abs(across)-.62)/.38);
+    const f=(1.04-.36*Math.max(0,across)-.20*edge)*layerShade*intensity,spec=95*crown*crown*darkness+26*crown*crown+20*darkness;
+    for(let k=0;k<3;k++)beadCol[k]=clamp(Math.round(col[k]*f+spec*(k===2?1.08:1)),0,255);c=beadCol;}
+   dot(ix,iy,z-Math.sqrt(rr-d)/scale,c,ghost);}}
  }
  let offset=0,machineModel=null,deposited=0,auxiliary=0;const mode=view.aux||'ghost';
  if(!view.part){machineModel=machine(pos);offset=machineModel.bedZ;for(const [a,b,c] of machineModel.faces)shadowTriangle(a,b,c);}
  function eachPath(callback){if(!result||!pos)return;const data=result.data,S=14;let lastLayer=-1,lastZ=0,layerH=.2;
   for(let i=0;i<=pos.index&&i<result.count;i++){const o=i*S;if(!data[o+7])continue;const f=i===pos.index?pos.f:1;if(f<=0)continue;const x=data[o],y=data[o+1],z=data[o+2],x1=x+(data[o+3]-x)*f,y1=y+(data[o+4]-y)*f,z1=z+(data[o+5]-z)*f;const layer=data[o+8],height=data[o+5]-lastZ;if(layer!==lastLayer){if(height>=.06&&height<=.9)layerH=height;lastLayer=layer;lastZ=data[o+5];}
    const length=Math.hypot(data[o+3]-x,data[o+4]-y,data[o+5]-z),feed=data[o+11]-(i?data[o-S+11]:0),radius=feed>0&&length>.0001?clamp(feed*Math.PI*.875*.875/length/layerH/2,.08,.8):.235;
-   callback([x,y,z+offset],[x1,y1,z1+offset],radius,Boolean(result.roles?.[i]));
+   callback([x,y,z+offset],[x1,y1,z1+offset],radius,Boolean(result.roles?.[i]),layerH);
   }
  }
  // Opaque part (and explicitly solid supports) casts a local shadow on the bed.
@@ -218,8 +230,8 @@ function render(result,pos,view,w,h,filament=[67,195,220]){
   for(const [a,b,c,col,ns] of machineModel.faces)raster(a,b,c,col,ns);const decalsAvailable=Boolean(decalTexture('brand'));for(const [a,b,col,r,group,decal] of machineModel.lines)if(!decal||!decalsAvailable)segment(a,b,col,r);
   if(decalsAvailable)for(const d of machineModel.decals){const tex=decalTexture(d.kind);if(!tex)continue;const p=d.points,uv=[[0,0],[1,0],[1,1],[0,1]];raster(p[0],p[1],p[2],C.white,null,tex,[uv[0],uv[1],uv[2]]);raster(p[0],p[2],p[3],C.white,null,tex,[uv[0],uv[2],uv[3]]);}
  }else if(result){const lo=result.partMin||result.min,hi=result.partMax||result.max,z=lo[2]-.5,ext=Math.max(1,...hi.map((x,i)=>x-lo[i])),step=ext/10;for(let i=-1;i<=11;i++){const x=lo[0]+i*step,y=lo[1]+i*step;segment([x,lo[1]-step,z],[x,lo[1]+11*step,z],[65,82,92],.02);segment([lo[0]-step,y,z],[lo[0]+11*step,y,z],[65,82,92],.02);}}
- eachPath((a,b,r,aux)=>{if(!aux){segment(a,b,filament,r,true);deposited++;}else if(mode==='solid'){segment(a,b,[184,198,207],r,true);auxiliary++;}});
- if(mode==='ghost')eachPath((a,b,r,aux)=>{if(aux){segment(a,b,[184,211,224],r,true,true);auxiliary++;}});
+ eachPath((a,b,r,aux,lh)=>{if(!aux){segment(a,b,filament,r,true,false,lh);deposited++;}else if(mode==='solid'){segment(a,b,[184,198,207],r,true,false,lh);auxiliary++;}});
+ if(mode==='ghost')eachPath((a,b,r,aux,lh)=>{if(aux){segment(a,b,[184,211,224],r,true,true,lh);auxiliary++;}});
  return{pixels,deposited,auxiliary,bedZ:machineModel?.bedZ??null};
 }
 return{camera,machine,render,NOZZLE,materials:C};

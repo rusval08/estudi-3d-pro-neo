@@ -11,8 +11,8 @@ overlay.append(canvas,caption,notice,status);stage.append(overlay);
 const bar=document.createElement('div');bar.className='product-bar';bar.hidden=true;
 const heading=document.createElement('div');heading.className='product-bar-heading';heading.textContent='Color del material · vista virtual';
 const palette=document.createElement('div');palette.className='product-palette';palette.setAttribute('role','group');palette.setAttribute('aria-label','Color de la peça');
-const options=[['Negre setinat','#242629'],['Grafit','#555a61'],['Blanc','#ece9df'],['Plata','#a6adb5'],['Blau nit','#233e78'],['Vermell','#c12c36'],['Verd','#2f8059'],['Taronja','#ed7937']];
-let selected='#242629';try{const old=localStorage.getItem('printlab-product-color');if(/^#[0-9a-f]{6}$/i.test(old||''))selected=old;}catch{}
+const options=[['Negre PLA','#1c1e20'],['Grafit','#555a61'],['Blanc','#ece9df'],['Plata','#a6adb5'],['Blau nit','#233e78'],['Vermell','#c12c36'],['Verd','#2f8059'],['Taronja','#ed7937']];
+let selected='#1c1e20';try{const old=localStorage.getItem('printlab-product-color');if(/^#[0-9a-f]{6}$/i.test(old||''))selected=old;}catch{}
 const picker=document.createElement('input');picker.type='color';picker.value=selected;picker.setAttribute('aria-label','Tria qualsevol color');
 const colorLabel=document.createElement('label');colorLabel.className='product-custom';colorLabel.textContent='Personalitzat';colorLabel.append(picker);
 const actions=document.createElement('div');actions.className='product-actions';
@@ -30,7 +30,7 @@ async function display(file,id){const buffer=await file.arrayBuffer();if(id!==ti
  if(expected.length&&(!crypto.subtle||!expected.includes(await hash(buffer))))throw Error('Aquest STL no coincideix amb el G-code. Tria el fitxer original.');
  if(id!==ticket||!shown)return;
  if(!viewer){viewer=new window.PrintLabMeshViewer(canvas,status);canvas=viewer.canvas;viewer.product=true;}
- viewer.reset();viewer.setLayers(false);applyColor(selected);state('Preparant la superfície 3D…',true);
+ viewer.reset();viewer.setLayers(true); // printed layer texture in the chosen colourapplyColor(selected);state('Preparant la superfície 3D…',true);
  const ok=await viewer.load({buffer},file.name);if(id!==ticket||!shown)return;if(!ok)throw Error('No s’ha pogut mostrar l’STL.');
  if(/^ECLER_175_V7_CAGE/i.test(file.name))viewer.orientProduct();source=file;manual=!expected.length;caption.textContent=manual?'STL SELECCIONAT · NO VINCULAT':'MODEL CAD · STL VERIFICAT';state('');viewer.requestDraw();}
 async function show(file,hashes=[]){if(!file)return;const id=++ticket;if(current!==file){current=file;source=null;viewer?.clear();}expected=Array.isArray(hashes)?hashes.slice():[];shown=true;visual.classList.remove('photo-view');visual.classList.add('product-mode');overlay.hidden=false;bar.hidden=false;caption.textContent='VISTA DE PRODUCTE';state('Buscant el model STL original…',true);try{const found=source||await window.PrintLabLibrary?.findSTLByHashes(expected);if(id!==ticket||!shown)return;if(!found){state('Vincula el fitxer STL original per veure les superfícies llises. Les trajectòries no són una maqueta de l’acabat.');return;}await display(found,id);}catch(e){if(id===ticket&&shown)state(e.message||'No s’ha pogut obrir el model.');}}
