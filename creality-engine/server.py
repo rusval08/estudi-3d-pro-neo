@@ -1,5 +1,5 @@
 """Independent, official Creality Print CLI integration, restricted to K2 SE."""
-import os, re, json, math, struct, tempfile, subprocess, zipfile, time, threading, secrets
+import os, re, json, math, struct, tempfile, subprocess, zipfile, time, threading, secrets, signal, shutil, io
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit, parse_qsl
@@ -45,11 +45,10 @@ def make_cube():
 
 def verify_gcode(data):
     if not 1000 <= len(data)<=OUTPUT: raise ValueError("G-code buit o massa gran.")
-    text=data.decode("utf-8","strict")
-    if not re.search(r"Creality K2 SE",text,re.I) or "\0" in text: raise ValueError("Perfil K2 SE no identificat.")
+    if not re.search(rb"Creality K2 SE",data,re.I) or b"\0" in data: raise ValueError("Perfil K2 SE no identificat.")
     start=end=0; extrusion=0
-    for raw in text.splitlines():
-        line=raw.split(";",1)[0].strip()
+    for raw in io.BytesIO(data):
+        line=raw.decode("utf-8","strict").split(";",1)[0].strip()
         if not line: continue
         if re.match(r"^(START_PRINT|END_PRINT|[GMT]\d+)\b",line,re.I) and re.search(r"[\[\]{}]",line): raise ValueError("Variables sense resoldre.")
         if re.match(r"^START_PRINT\b",line):
@@ -88,14 +87,30 @@ def slice_stl(data, material, support):
         process=work/"process.json";process.write_text(json.dumps(profile))
         cmd=["xvfb-run","-a",EXECUTABLE,"--cli","--slice","0","--need-gcode-file","--outputdir",str(out),"--load-settings",str(machine)+";"+str(process),"--load-filaments",str(filament),str(model)]
         log=work/"cli.log"
+        # The free host has a fractional CPU and 512 MiB RAM. Keep the
+        # native slicer on one available core to reduce parallel allocations.
+        taskset=shutil.which("taskset")
+        if taskset and hasattr(os,"sched_getaffinity"):
+            cmd=[taskset,"-c",str(min(os.sched_getaffinity(0)))]+cmd
+        env={**os.environ,"MALLOC_ARENA_MAX":"2","OMP_NUM_THREADS":"1","OPENBLAS_NUM_THREADS":"1"}
+        started=time.monotonic()
         with log.open("wb") as stream:
-            subprocess.run(cmd,stdout=stream,stderr=subprocess.STDOUT,timeout=1200,check=False,cwd=work)
+            proc=subprocess.Popen(cmd,stdout=stream,stderr=subprocess.STDOUT,cwd=work,env=env,start_new_session=True)
+            try:
+                status=proc.wait(timeout=1200)
+            except subprocess.TimeoutExpired:
+                try: os.killpg(proc.pid,signal.SIGKILL)
+                except ProcessLookupError: pass
+                proc.wait()
+                raise
+        print("Creality CLI exit:",status,"elapsed seconds:",round(time.monotonic()-started),flush=True)
+
         try: return extract_output(out)
         except Exception as e:
             # Print only a bounded diagnostic for synthetic tests. Never log uploaded models or toolpaths.
             if data==make_cube():
                 print("Creality selftest CLI:",log.read_bytes()[-9000:].decode("utf-8","replace"),flush=True)
-            raise ValueError("El motor Creality no ha generat un G-code verificable: "+str(e)) from e
+            raise ValueError("El motor Creality no ha generat un G-code verificable (codi "+str(status)+"): "+str(e)) from e
 
 def selftest():
     global READY,STATE
@@ -122,6 +137,7 @@ def job_run(token,data,material,support):
     with SLOT:
         with LOCK:
             JOBS[token]["state"]="slicing"
+            JOBS[token]["startedAt"]=time.time()
         try:
             g=slice_stl(data,material,support)
             import hashlib
