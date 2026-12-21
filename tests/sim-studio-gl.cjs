@@ -6,3 +6,7 @@ const result=G.parse('G90\nM83\nG1 X80 Y90 Z.2 F3000\nG1 X100 E1 F1600\nG1 Y110 
 const path=P.deposited(result);assert.equal(path.data.length,path.indices.length*7);assert.equal(path.indices.length,3);const index=path.indices[1];assert.deepEqual(P.progress(path.indices,{index,f:.25}),{count:2,fraction:.25});assert.equal(P.progress(path.indices,G.positionAt(result,result.seconds)).count,3);assert.equal(P.progress(path.indices,null).count,0);
 for(const [x,y,z] of [[0,0,0],[220,215,245],[120,150,50]]){const q=S.machine({x,y,z});assert.equal(q.bedZ,S.NOZZLE-z);assert.deepEqual(q.head,[x,y,S.NOZZLE]);}
 console.log('PASS GPU geometry and 5 independent motion groups, camera matrix, complete G-code instance counts and partial deposited movement.');
+// Printed-PLA realism: deposited paths expose the real layer height for groove shading.
+assert.ok(Math.abs(path.layerH-.2)<1e-6,'layer height exposed for layer-groove shading');
+assert.equal(P.deposited(null).layerH,.2);
+console.log('PASS deposited layer height exposed for realistic layer grooves.');

@@ -30,3 +30,15 @@ assert.equal(hidden.auxiliary,0);assert.equal(ghost.auxiliary,5);assert.equal(vi
 let newGhostPixels=0;for(let i=3;i<hidden.pixels.length;i+=4){if(hidden.pixels[i]===0&&ghost.pixels[i]>0){assert.ok(ghost.pixels[i]<=57,'overlapping support strokes never accumulate opacity');newGhostPixels++;}}
 assert.ok(newGhostPixels>0);assert.notDeepEqual(ghost.pixels,hidden.pixels);assert.notDeepEqual(visible.pixels,ghost.pixels);
 console.log('PASS model shading, role separation, hidden supports, and overlapping translucent pixels bounded at 22%.');
+// Realistic printed PLA in every selectable colour (software fallback):
+// default is black PLA, yet specular crown pixels must read well above the
+// base colour, and other colours render differently with the same shading.
+const blackDefault=S.render(r,end,{...view,part:true},320,320);
+let specPixels=0,partPixels=0;
+for(let i=0;i<blackDefault.pixels.length;i+=4){if(blackDefault.pixels[i+3]>200){partPixels++;if(blackDefault.pixels[i]>90&&blackDefault.pixels[i+1]>90)specPixels++;}}
+assert.ok(partPixels>0&&specPixels>20,'black PLA bead highlight visible against dark background: '+specPixels);
+const orange=S.render(r,end,{...view,part:true},320,320,[227,137,68]);
+const cyan=S.render(r,end,{...view,part:true},320,320,[67,195,220]);
+assert.notDeepEqual(orange.pixels,blackDefault.pixels,'colour remains selectable (orange)');
+assert.notDeepEqual(cyan.pixels,blackDefault.pixels,'colour remains selectable (blue)');
+console.log('PASS realistic PLA shading: black default with visible bead highlight, other colours selectable.');
