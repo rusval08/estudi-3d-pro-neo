@@ -89,7 +89,7 @@ def slice_stl(data, material, support):
         cmd=["xvfb-run","-a",EXECUTABLE,"--cli","--slice","0","--need-gcode-file","--outputdir",str(out),"--load-settings",str(machine)+";"+str(process),"--load-filaments",str(filament),str(model)]
         log=work/"cli.log"
         with log.open("wb") as stream:
-            subprocess.run(cmd,stdout=stream,stderr=subprocess.STDOUT,timeout=240,check=False,cwd=work)
+            subprocess.run(cmd,stdout=stream,stderr=subprocess.STDOUT,timeout=1200,check=False,cwd=work)
         try: return extract_output(out)
         except Exception as e:
             # Print only a bounded diagnostic for synthetic tests. Never log uploaded models or toolpaths.
@@ -126,8 +126,11 @@ def job_run(token,data,material,support):
             g=slice_stl(data,material,support)
             import hashlib
             with LOCK: JOBS[token].update(state="ready",raw=g,size=len(g),sha256=hashlib.sha256(g).hexdigest(),updated=time.time())
+            print("Slicing completed:", len(g), "bytes", flush=True)
         except Exception as e:
-            with LOCK: JOBS[token].update(state="error",error=str(e)[:250],updated=time.time())
+            message = "El motor ha superat els 20 minuts de laminació." if isinstance(e, subprocess.TimeoutExpired) else str(e)[:250]
+            print("Slicing failed:", type(e).__name__, flush=True)
+            with LOCK: JOBS[token].update(state="error",error=message,updated=time.time())
 
 def config(path):
     parts=urlsplit(path); pairs=parse_qsl(parts.query,max_num_fields=2);q=dict(pairs)
