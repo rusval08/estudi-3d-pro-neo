@@ -16,15 +16,18 @@ function estimateComment(comment){
 function parse(source){
   if(typeof source!=='string'||!source.trim()||source.includes('\0'))throw Error('El fitxer no és G-code de text.');
   let x=0,y=0,z=0,e=0,ox=0,oy=0,oz=0,absolute=true,extrusionMode=null,unit=1,feed=0,nozzle=NaN,bed=NaN,fan=NaN,plane=17,seconds=0,filament=0,debt=0,layer=0,lastLayerZ=null,total=0,deposits=0,estimated=null,material=null,waits=0,unbounded=0;
-  const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity],partMin=[Infinity,Infinity,Infinity],partMax=[-Infinity,-Infinity,-Infinity],unsupported=new Set(),blocks=[],roles=new Uint8Array(MAX_SEGMENTS);let buf=null,role=ROLE.PART,auxiliaryCount=0,partCount=0,featureTags=0;
+  const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity],partMin=[Infinity,Infinity,Infinity],partMax=[-Infinity,-Infinity,-Infinity],unsupported=new Set(),roles=new Uint8Array(MAX_SEGMENTS),preview=new Float32Array(MAX_SEGMENTS*STRIDE);let stored=0,stride=1,last=null,lastRole=0,role=ROLE.PART,auxiliaryCount=0,partCount=0,featureTags=0;
   function put(a,b,dt,extrusion,velocity){
-    if(total>=MAX_SEGMENTS)throw Error('Massa trajectòries per al mòbil (màxim '+MAX_SEGMENTS.toLocaleString('ca-ES')+'). Divideix el G-code en un projecte més petit.');
     if(!Number.isFinite(dt)||dt<0||dt>86400)throw Error('Durada de moviment no vàlida.');
     const landed=extrusion>1e-8&&Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])>1e-7;
     if(landed){if(lastLayerZ===null||Math.abs(b[2]-lastLayerZ)>.015){layer++;lastLayerZ=b[2];}deposits++;if(role===ROLE.AUXILIARY)auxiliaryCount++;else partCount++;for(let k=0;k<3;k++){min[k]=Math.min(min[k],a[k],b[k]);max[k]=Math.max(max[k],a[k],b[k]);if(role===ROLE.PART){partMin[k]=Math.min(partMin[k],a[k],b[k]);partMax[k]=Math.max(partMax[k],a[k],b[k]);}}if(a.some((v,i)=>v<-.05||v>BED[i]+.05)||b.some((v,i)=>v<-.05||v>BED[i]+.05))unbounded++;}
     seconds+=dt;filament+=extrusion;
-    const offset=total%32768;if(offset===0){buf=new Float32Array(32768*STRIDE);blocks.push(buf);}
-    buf.set([...a,...b,seconds,landed?1:0,layer,nozzle,bed,filament,velocity,fan],offset*STRIDE);roles[total]=landed?role:ROLE.PART;total++;
+    last=[...a,...b,seconds,landed?1:0,layer,nozzle,bed,filament,velocity,fan];lastRole=landed?role:ROLE.PART;
+    if(total%stride===0){
+      if(stored>=MAX_SEGMENTS-1){let n=0;for(let i=0;i<stored;i+=2){preview.copyWithin(n*STRIDE,i*STRIDE,(i+1)*STRIDE);roles[n++]=roles[i];}stored=n;stride*=2;}
+      if(total%stride===0){preview.set(last,stored*STRIDE);roles[stored++]=lastRole;}
+    }
+    total++;
   }
   function arcPoints(start,end,p,clockwise){
     if(plane!==17)return null;const [ax,ay]=start,[bx,by]=end;let cx,cy;
@@ -67,10 +70,11 @@ function parse(source){
   }
   if(!deposits)throw Error('No s’han trobat trajectòries amb deposició de filament.');
   if(!seconds||!Number.isFinite(seconds))throw Error('No es pot calcular la durada.');
-  const data=new Float32Array(total*STRIDE);let at=0;for(const block of blocks){const count=Math.min(block.length,data.length-at);data.set(block.subarray(0,count),at);at+=count;}
+  if(last&&preview[(stored-1)*STRIDE+FIELD.end]!==Math.fround(seconds)){preview.set(last,stored*STRIDE);roles[stored++]=lastRole;}
+  const data=preview.slice(0,stored*STRIDE);
   const duration=estimated||seconds,scale=duration/seconds;
-  for(let i=0;i<total;i++)data[i*STRIDE+FIELD.end]*=scale;
-  return {data,roles:roles.slice(0,total),auxiliaryCount,partCount,featureTags,partMin:partCount?partMin:min,partMax:partCount?partMax:max,count:total,seconds:duration,motionSeconds:seconds,final:{nozzle,bed,fan},timeSource:estimated?'laminador':'moviments',layers:layer,filament,material,unsupported:[...unsupported].slice(0,20),waits,outside:unbounded,min,max};
+  for(let i=0;i<stored;i++)data[i*STRIDE+FIELD.end]*=scale;
+  return {data,roles:roles.slice(0,stored),totalSegments:total,previewSampled:stride>1,auxiliaryCount,partCount,featureTags,partMin:partCount?partMin:min,partMax:partCount?partMax:max,count:stored,seconds:duration,motionSeconds:seconds,final:{nozzle,bed,fan},timeSource:estimated?'laminador':'moviments',layers:layer,filament,material,unsupported:[...unsupported].slice(0,20),waits,outside:unbounded,min,max};
 }
 function positionAt(result,t){const {data,count}=result;let left=0,right=count-1;while(left<right){const mid=(left+right)>>1;if(data[mid*STRIDE+FIELD.end]<t)left=mid+1;else right=mid;}const i=left,o=i*STRIDE,start=i?data[(i-1)*STRIDE+FIELD.end]:0,end=data[o+FIELD.end],f=end>start?Math.max(0,Math.min(1,(t-start)/(end-start))):1;return{index:i,f,x:data[o]+(data[o+3]-data[o])*f,y:data[o+1]+(data[o+4]-data[o+1])*f,z:data[o+2]+(data[o+5]-data[o+2])*f,layer:t>0?data[o+8]:0,nozzle:t>=result.seconds?result.final.nozzle:data[o+9],bed:t>=result.seconds?result.final.bed:data[o+10],filament:(i?data[o-STRIDE+11]:0)+(data[o+11]-(i?data[o-STRIDE+11]:0))*f,speed:data[o+12],fan:t>=result.seconds?result.final.fan:data[o+13]};}
 const api={parse,positionAt,FIELD,STRIDE,BED,ROLE,featureRole,estimateComment};if(typeof module==='object'&&module.exports)module.exports=api;else root.PrintLabSim=api;
