@@ -12,11 +12,11 @@ function render(mesh,camera,w,h,color,layerLines=false){
   const minx=Math.max(0,Math.ceil(Math.min(x0,x1,x2)-.5)),maxx=Math.min(w-1,Math.floor(Math.max(x0,x1,x2)-.5)),miny=Math.max(0,Math.ceil(Math.min(y0,y1,y2)-.5)),maxy=Math.min(h-1,Math.floor(Math.max(y0,y1,y2)-.5));if(minx>maxx||miny>maxy)continue;
   let nx=a[i+3],ny=a[i+4],nz=a[i+5];const cx=(a[i]+a[i+6]+a[i+12])/3,cy=(a[i+1]+a[i+7]+a[i+13])/3,cz=(a[i+2]+a[i+8]+a[i+14])/3;let dx=eye[0]-cx,dy=eye[1]-cy,dz=eye[2]-cz;const dl=Math.hypot(dx,dy,dz)||1;dx/=dl;dy/=dl;dz/=dl;
   if(nx*dx+ny*dy+nz*dz<0){nx=-nx;ny=-ny;nz=-nz;}
-  const diff=Math.max(0,nx*kx+ny*ky+nz*kz),fill=Math.max(0,nx*fx+ny*fy+nz*fz),hh=Math.hypot(kx+dx,ky+dy,kz+dz)||1,spec=Math.pow(Math.max(0,(nx*(kx+dx)+ny*(ky+dy)+nz*(kz+dz))/hh),48)*.17;
-  const light=.40+.58*diff+.18*fill,edge=Math.pow(1-Math.max(0,nx*dx+ny*dy+nz*dz),3)*.10,inv=1/area;
+  const diff=Math.max(0,nx*kx+ny*ky+nz*kz),fill=Math.max(0,nx*fx+ny*fy+nz*fz),hh=Math.hypot(kx+dx,ky+dy,kz+dz)||1,spec=Math.pow(Math.max(0,(nx*(kx+dx)+ny*(ky+dy)+nz*(kz+dz))/hh),48)*(.17+.22*Math.max(0,Math.min(1,1-((color[0]*.2126+color[1]*.7152+color[2]*.0722)-.02)/.26)));
+  const lum=color[0]*.2126+color[1]*.7152+color[2]*.0722,dark=Math.max(0,Math.min(1,1-(lum-.02)/.26)),light=.40+.58*diff+.18*fill,lift=.30+.70*diff+.45*fill,edge=Math.pow(1-Math.max(0,nx*dx+ny*dy+nz*dz),3)*(.10+.16*dark),inv=1/area;
   // barycentric coordinates are incremented across the scanline.
   const du=(y2-y0)*inv,dv=-(y1-y0)*inv,z0=u[2],z1=v[2],z2=q[2];
-  const baseR=color[0]*light,baseG=color[1]*light,baseB=color[2]*light,rz0=a[i+2],rz1=a[i+8],rz2=a[i+14];
+  const baseR=color[0]*light+.085*dark*lift,baseG=color[1]*light+.10*dark*lift,baseB=color[2]*light+.12*dark*lift,rz0=a[i+2],rz1=a[i+8],rz2=a[i+14];
   for(let y=miny;y<=maxy;y++){let b=((minx+.5-x0)*(y2-y0)-(y+.5-y0)*(x2-x0))*inv,c=((x1-x0)*(y+.5-y0)-(y1-y0)*(minx+.5-x0))*inv;
    for(let x=minx;x<=maxx;x++,b+=du,c+=dv){const aa=1-b-c;if(aa<-.00001||b<-.00001||c<-.00001)continue;const z=aa*z0+b*z1+c*z2,j=y*w+x;if(z>=depth[j])continue;depth[j]=z;let stripe=1;if(layerLines&&Math.abs(nz)<.95){const worldZ=(aa*rz0+b*rz1+c*rz2)*mesh.scale;stripe=.95+.05*Math.sin(worldZ*31.416);}const off=j*4;pix[off]=clamp((baseR*stripe+spec+edge)*255,0,255);pix[off+1]=clamp((baseG*stripe+spec+edge*1.3)*255,0,255);pix[off+2]=clamp((baseB*stripe+spec+edge*1.7)*255,0,255);pix[off+3]=255;count++;}
   }

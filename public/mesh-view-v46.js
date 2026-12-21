@@ -4,12 +4,14 @@ const M=PrintLabMesh;
 const VS=`attribute vec3 aPosition;attribute vec3 aNormal;uniform mat4 uMatrix;varying mediump vec3 vPosition;varying mediump vec3 vNormal;void main(){vPosition=aPosition;vNormal=aNormal;gl_Position=uMatrix*vec4(aPosition,1.0);}`;
 const FS=`precision mediump float;varying mediump vec3 vPosition;varying mediump vec3 vNormal;uniform vec3 uColor;uniform vec3 uEye;uniform vec2 uFoot;uniform float uKind;uniform float uLayers;
 void main(){
- if(uKind>1.5){vec2 q=vPosition.xy;float r=length(q/(uFoot+vec2(.12)));float shadow=.42*exp(-r*r*2.7);float fade=1.0-smoothstep(.72,1.35,length(q));float g=1.0-smoothstep(.016,.052,min(abs(fract(q.x*10.0+.5)-.5),abs(fract(q.y*10.0+.5)-.5)));vec3 base=mix(vec3(.115,.145,.174),vec3(.18,.22,.26),(uKind>2.5?0.0:g*.55));gl_FragColor=vec4(base*(1.0-shadow),fade*.84);return;}
+ if(uKind>1.5){vec2 q=vPosition.xy;float r=length(q/(uFoot+vec2(.12)));float shadow=.42*exp(-r*r*2.7);float fade=1.0-smoothstep(.72,1.35,length(q));float g=1.0-smoothstep(.016,.052,min(abs(fract(q.x*10.0+.5)-.5),abs(fract(q.y*10.0+.5)-.5)));vec3 base=mix(vec3(.20,.24,.29),vec3(.30,.35,.41),(uKind>2.5?0.0:g*.55));gl_FragColor=vec4(base*(1.0-shadow),fade*.84);return;}
  vec3 n=normalize(vNormal);if(!gl_FrontFacing)n=-n;vec3 v=normalize(uEye-vPosition);
  vec3 key=normalize(vec3(-.6,-.65,1.25));vec3 fill=normalize(vec3(.95,.5,.75));vec3 rim=normalize(vec3(.2,.8,.55));
  float diff=max(dot(n,key),0.0);float f=max(dot(n,fill),0.0);float sp=pow(max(dot(n,normalize(key+v)),0.0),48.0);float edge=pow(1.0-max(dot(n,v),0.0),3.0)*max(dot(n,rim),0.0);
  float stripe=mix(1.0,.925+ .075*smoothstep(-.2,.7,sin(vPosition.z*uLayers*6.283185)),step(.1,uLayers)*(1.0-abs(n.z)));
- vec3 col=uColor*(.40+.58*diff+.18*f)*stripe+vec3(.17)*sp+vec3(.11,.16,.20)*edge;
+ // Dark filament (black PLA) needs fill/rim lift or it melts into the backdrop.
+ float lum=dot(uColor,vec3(.2126,.7152,.0722));float dark=1.0-smoothstep(.02,.28,lum);
+ vec3 col=uColor*(.40+.58*diff+.18*f)*stripe+vec3(.17+.22*dark)*sp+vec3(.11,.16,.20)*edge*(1.0+1.6*dark)+vec3(.085,.10,.12)*dark*(.30+.70*diff+.45*f);
  gl_FragColor=vec4(clamp(col,0.0,1.0),1.0);
 }`;
 function shader(gl,type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const e=gl.getShaderInfoLog(s);gl.deleteShader(s);throw Error(e);}return s;}
