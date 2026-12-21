@@ -29,7 +29,13 @@ async function fetchBound(url,opts={},ms=95000,signal){
 }
 async function json(response){const j=await response.json().catch(()=>({}));if(!response.ok)throw Error(j.error||'Error HTTP '+response.status);return j;}
 function checkedRaw(raw){if(!(raw instanceof ArrayBuffer)||raw.byteLength<1000||raw.byteLength>MAX_OUTPUT)throw Error('G-code buit, incomplet o superior a 30 MB.');return raw;}
-async function generate(bytes,{material,support,signal,notify=()=>{}}={}){
+async function generate(bytes,opts={}){
+ for(let attempt=0;attempt<3;attempt++){
+  try{return await generateOnce(bytes,opts);}
+  catch(e){if(opts.signal?.aborted||attempt===2||!e.retryable)throw e;opts.notify?.('Treball perdut pel servidor. Recuperant i reenviant STL ('+(attempt+1)+'/2)…');await sleep(5000,opts.signal);}
+ }
+}
+async function generateOnce(bytes,{material,support,signal,notify=()=>{}}={}){
  if(!['PLA','PETG','PLA_SOLID','PETG_SOLID'].includes(material)||!(bytes instanceof ArrayBuffer))throw Error('Configuració de laminació no vàlida.');
  notify('Connectant al motor Creality Print K2 SE (el servidor pot estar adormit)…');
  let h;for(let attempt=0;attempt<45;attempt++){try{h=await json(await fetchBound(BASE+'/health',{},170000,signal));}catch(e){if(signal?.aborted||attempt===44)throw e;notify('El motor s’està iniciant. Reintentant…');await sleep(3000,signal);continue;}if(h.ready)break;if(String(h.state).startsWith('Motor no disponible'))throw Error(h.state);if(attempt===44)throw Error(h.state||'El motor encara s’està iniciant.');notify(h.state||'El motor s’està iniciant…');await sleep(3000,signal);}
@@ -58,7 +64,7 @@ async function generate(bytes,{material,support,signal,notify=()=>{}}={}){
  const url=BASE+'/jobs/'+job,end=Date.now()+15*60*1000;
  while(Date.now()<end){
   if(signal?.aborted)throw Error('Seguiment aturat.');
-  const j=await json(await fetchBound(url,{},20000,signal));if(j.state==='error')throw Error(j.error||'Error del laminador.');
+  const response=await fetchBound(url,{},20000,signal);if(response.status===404||response.status===410){const e=Error('El servidor ha perdut el treball de laminació.');e.retryable=true;throw e;}const j=await json(response);if(j.state==='error')throw Error(j.error||'Error del laminador.');
   if(j.state==='ready'){
    const r=await fetchBound(url+'/file',{},180000,signal);if(!r.ok)await json(r);const raw=checkedRaw(await r.arrayBuffer());
    if(raw.byteLength!==j.size)throw Error('Descàrrega incompleta.');
